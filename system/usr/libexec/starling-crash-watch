@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Announces your own crashed programs, with a button that opens an agent on it. Nothing is sent
+# anywhere unless you press it. Adapted from Omarchy's omarchy-crash-watch (MIT).
+set -uo pipefail
+mute="${XDG_CONFIG_HOME:-$HOME/.config}/starling/crash-mute"; declare -A last
+announce() {
+  local a; a=$(dms notify -a Starling -n starling -u critical -t 20000 -A why="Ask an agent why" "$2 crashed" "Press the button to have an agent look into it." 2>/dev/null)
+  [[ $a == *why* ]] && starling crash "$1"
+}
+journalctl -f -n 0 -o json MESSAGE_ID=fc2e22bc6ee647b6b90729ab34a250b1 2>/dev/null |
+  jq --unbuffered -r 'def f: if type == "string" then gsub("[\t\r\n]"; "") else "" end; [(.COREDUMP_UID|f), (.COREDUMP_PID|f), (.COREDUMP_EXE|f), (.COREDUMP_COMM|f)] | map(if . == "" then "-" else . end) | join("\t")' |
+  while IFS=$'\t' read -r uid pid exe comm; do
+    [[ $uid == "$UID" && $pid =~ ^[0-9]+$ ]] || continue
+    n=$comm; [[ $exe == /* ]] && n=${exe##*/}; n=${n##*/}
+    [[ $n && $n != . && $n != .. ]] || n=unknown
+    [[ -e $mute/$n || $n == starling* ]] && continue
+    (( SECONDS - ${last[$n]:--60} < 60 )) && continue
+    last[$n]=$SECONDS; announce "$pid" "$n" &
+  done

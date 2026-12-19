@@ -1,0 +1,81 @@
+// Starling hotkeys: Omarchy's layout where it fits niri. Same keys here override the base.
+binds {
+    // Apps
+    Mod+Return hotkey-overlay-title="Terminal" { spawn "xdg-terminal-exec"; }
+    Mod+Shift+Return hotkey-overlay-title="Browser" { spawn "starling" "browser"; }
+    Mod+Shift+B hotkey-overlay-title="Browser" { spawn "starling" "browser"; }
+    Mod+Shift+F hotkey-overlay-title="Files" { spawn "nautilus"; }
+    Mod+Shift+T hotkey-overlay-title="Activity" { spawn "dms" "ipc" "call" "processlist" "toggle"; }
+
+    // Agents
+    Mod+Grave repeat=false hotkey-overlay-title="Drop-down console" { spawn "starling" "drop" "console"; }
+    Mod+U repeat=false hotkey-overlay-title="Roundtable" { spawn "starling" "drop" "roundtable"; }
+    Mod+Space repeat=false hotkey-overlay-title="Starling menu" { spawn "starling" "menu"; }
+    Mod+Alt+Space repeat=false hotkey-overlay-title="App launcher" { spawn "dms" "ipc" "call" "spotlight" "toggle"; }
+    Mod+Shift+U repeat=false hotkey-overlay-title="Agent desktop" { spawn "starling" "desktop" "show"; }
+    Mod+Ctrl+X repeat=false hotkey-overlay-title="Agents panel" { spawn "starling" "panel"; }
+    Mod+Shift+Ctrl+A repeat=false hotkey-overlay-title="Agent" { spawn "starling" "agent"; }
+    Alt+Space repeat=false hotkey-overlay-title="Dictation on/off" { spawn "voxtype" "record" "toggle"; }
+
+    // Windows
+    Mod+W repeat=false hotkey-overlay-title="Close window" { close-window; }
+    Mod+T hotkey-overlay-title="Float / tile" { toggle-window-floating; }
+    Mod+F hotkey-overlay-title="Full screen" { fullscreen-window; }
+    Mod+Alt+F hotkey-overlay-title="Full width" { maximize-column; }
+    Mod+G hotkey-overlay-title="Tabbed column" { toggle-column-tabbed-display; }
+    Mod+Shift+Left  { move-column-left; }
+    Mod+Shift+Right { move-column-right; }
+    Mod+Shift+Up    { move-window-up; }
+    Mod+Shift+Down  { move-window-down; }
+    Mod+Alt+Left  hotkey-overlay-title="Focus left monitor"  { focus-monitor-left; }
+    Mod+Alt+Right hotkey-overlay-title="Focus right monitor" { focus-monitor-right; }
+    Mod+Alt+Up    { focus-monitor-up; }
+    Mod+Alt+Down  { focus-monitor-down; }
+
+    // Workspaces
+    Mod+Tab       { focus-workspace-down; }
+    Mod+Shift+Tab { focus-workspace-up; }
+    Mod+Ctrl+Tab  { focus-workspace-previous; }
+    Mod+Shift+1 { move-column-to-workspace 1; }
+    Mod+Shift+2 { move-column-to-workspace 2; }
+    Mod+Shift+3 { move-column-to-workspace 3; }
+    Mod+Shift+4 { move-column-to-workspace 4; }
+    Mod+Shift+5 { move-column-to-workspace 5; }
+    Mod+Shift+6 { move-column-to-workspace 6; }
+    Mod+Shift+7 { move-column-to-workspace 7; }
+    Mod+Shift+8 { move-column-to-workspace 8; }
+    Mod+Shift+9 { move-column-to-workspace 9; }
+    Mod+S repeat=false hotkey-overlay-title="Scratchpad" { spawn "dms" "ipc" "call" "scratchpad" "toggle" ""; }
+    Mod+Ctrl+S hotkey-overlay-title="Send to scratchpad" { spawn "dms" "ipc" "call" "scratchpad" "move" ""; }
+
+    // System
+    Mod+K hotkey-overlay-title="Keyboard shortcuts" { show-hotkey-overlay; }
+    Mod+Escape hotkey-overlay-title="System menu" { spawn "starling" "menu" "system"; }
+    Mod+Ctrl+Escape allow-inhibiting=false { toggle-keyboard-shortcuts-inhibit; }
+    Mod+Ctrl+L hotkey-overlay-title="Lock" { spawn "dms" "ipc" "call" "lock" "lock"; }
+    Mod+Ctrl+V hotkey-overlay-title="Clipboard history" { spawn "dms" "ipc" "call" "clipboard" "toggle"; }
+    Mod+Ctrl+T hotkey-overlay-title="Themes" { spawn "starling" "theme"; }
+    Mod+Ctrl+Comma hotkey-overlay-title="Settings" { spawn "dms" "ipc" "call" "settings" "focusOrToggle"; }
+    Mod+Ctrl+Space hotkey-overlay-title="Wallpapers" { spawn "dms" "ipc" "call" "dankdash" "wallpaper"; }
+}
+
+window-rule {
+    match app-id="^org\\.starling\\.dialog$"
+    open-floating true
+    default-column-width { fixed 820; }
+    default-window-height { fixed 480; }
+}
+
+// The agent desktop opens out of your way; see starling desktop
+window-rule {
+    match app-id="^niri$"
+    open-maximized true
+    open-focused false
+}
+
+window-rule {
+    match app-id="^starling-console$"
+    open-floating true
+    default-column-width { proportion 0.8; }
+    default-window-height { proportion 0.6; }
+}

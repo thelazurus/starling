@@ -1,0 +1,14 @@
+{
+  "id": "starling",
+  "name": "Starling",
+  "description": "The Starling menu and the agents panel",
+  "version": "1.0.0",
+  "author": "Starling",
+  "license": "MIT",
+  "type": "composite",
+  "capabilities": ["daemon", "dankbar-widget"],
+  "icon": "smart_toy",
+  "components": { "daemon": "./Menu.qml", "widget": "./Agents.qml" },
+  "requires_dms": ">=2.2.0",
+  "permissions": ["settings_read", "process"]
+}

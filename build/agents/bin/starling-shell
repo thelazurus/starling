@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Omarchy scripts talk to their shell with this; ours is Dux
+[[ ${1:-} == -q ]] && { shift; dms ipc call "$@" >/dev/null 2>&1; exit 0; }
+exec dms ipc call "$@"

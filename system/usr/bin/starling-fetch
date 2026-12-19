@@ -1,0 +1,2 @@
+#!/usr/bin/env bash
+exec fastfetch --logo /usr/share/starling/logo.txt --logo-color-1 "38;2;47;181;160" --config /etc/xdg/fastfetch/config.jsonc "$@"

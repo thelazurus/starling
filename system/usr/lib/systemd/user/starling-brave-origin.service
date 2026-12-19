@@ -1,0 +1,6 @@
+[Unit]
+Description=Update Brave Origin
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/starling-brave-origin update
+Nice=10

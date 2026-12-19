@@ -1,0 +1,2 @@
+// Starling's layer. Personal changes go in ~/.config/niri/local.kdl, which wins over this.
+include "/usr/share/starling/niri/starling.kdl"

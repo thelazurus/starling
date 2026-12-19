@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# herdr isn't part of Starling; use it if it's there
+command -v herdr >/dev/null || exit 0
+for a in "$@"; do case $a in pi|omp|claude|codex|grok|copilot|qwen|opencode|devin|kilo|kimi) herdr integration install "$a" >/dev/null ;; esac; done; exit 0

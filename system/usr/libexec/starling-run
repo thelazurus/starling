@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Runs one of the agent commands in /usr/share/starling/agents/bin, with the environment they expect
+export STARLING_PATH=/usr/share/starling/agents
+for d in "$HOME"/.opencode/bin "$HOME"/.local/share/pi/bin "$HOME"/.pi/bin "$HOME"/.codex/bin "$HOME"/.grok/bin "$HOME"/.amp/bin "$HOME"/.kimi-code/bin "$HOME"/.local/bin /home/linuxbrew/.linuxbrew/bin "$HOME/.local/state/starling/agent-accounts/bin" "$STARLING_PATH/bin"; do
+  [[ :$PATH: != *:$d:* ]] && PATH="$d:$PATH"   # even if missing: an installer may be about to create it
+done
+export PATH
+exec "$@"

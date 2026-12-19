@@ -1,0 +1,6 @@
+Starling is built on other people's work, with changes:
+  Zirconium (base image, GNU AGPL v3 or later)   https://github.com/zirconium-dev/zirconium
+  zdots (default settings, see base/zdots/LICENSE) https://github.com/zirconium-dev/zdots
+  Omarchy (hotkey layout, MIT, see omarchy-MIT.txt) https://github.com/basecamp/omarchy
+  Omarchy's agents panel, agent commands and local model engine (MIT), converted by build/agents/port.py
+  niri, Dux Shell, Voxtype and Fedora, under their own licences

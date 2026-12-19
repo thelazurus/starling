@@ -1,0 +1,194 @@
+#!/usr/bin/env python3
+"""starling desktop: a separate desktop for agents, a second niri inside a window on your last workspace.
+
+Its apps have their own pointer, keyboard focus, clipboard and D-Bus session, so an agent can work in them without
+taking yours. It keeps input apart, not access: programs in it still run as you.
+Every command acts on that desktop only, and fails if it isn't running. None can reach your own screen.
+
+The Wayland wire and virtual pointer code is adapted from Omarchy (MIT, /usr/share/starling/licenses).
+"""
+import json, os, shlex, signal, socket, struct, subprocess, sys, time
+from pathlib import Path
+
+RUN = Path(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}")
+STATE = RUN / "starling-desktop.json"
+CONFIG = "/usr/share/starling/niri/agent-desktop.kdl"
+HELP = """starling desktop start | stop | show | status
+starling desktop run <command...>          open an app there
+starling desktop windows                   list its windows
+starling desktop shot [file.png]           picture of it; coordinates below match its pixels
+starling desktop click <x> <y> [left|right|middle] [double]
+starling desktop move <x> <y>
+starling desktop scroll <notches> [x y]    positive is down
+starling desktop type <text>
+starling desktop key <combo>               like ctrl+l, Return, alt+Left"""
+
+class Problem(Exception): pass
+
+def sh(args, env=None, **kw):
+    return subprocess.run(args, capture_output=True, text=True, timeout=15, env=env, stdin=subprocess.DEVNULL, **kw)
+
+def niri(sock, *args, js=True):
+    r = sh(["niri", "msg", *(["-j"] if js else []), *args], {**os.environ, "NIRI_SOCKET": str(sock)})
+    if r.returncode: raise Problem(r.stderr.strip() or "niri didn't answer")
+    return json.loads(r.stdout) if js and r.stdout.strip() else None
+
+def own_socket():
+    """Your niri's socket: never the agent desktop's."""
+    s = os.environ.get("NIRI_SOCKET", "")
+    if s and Path(s).exists() and "STARLING_AGENT_DESKTOP" not in os.environ: return s
+    agent = (load() or {}).get("socket")
+    found = [p for p in sorted(RUN.glob("niri.*.sock")) if str(p) != agent]
+    if not found: raise Problem("Your niri session isn't running")
+    return str(found[0])
+
+def load():
+    """The running agent desktop, or None. Checks the process really is ours."""
+    try:
+        st = json.loads(STATE.read_text())
+        cmd = Path(f"/proc/{st['pid']}/cmdline").read_bytes().split(b"\0")
+        return st if CONFIG.encode() in cmd and Path(st["socket"]).exists() else None
+    except (OSError, ValueError, KeyError): return None
+
+def need():
+    st = load()
+    if not st: raise Problem("The agent desktop isn't running. Start it with: starling desktop start")
+    return st
+
+def env_for(st):
+    e = {**os.environ, "NIRI_SOCKET": st["socket"], "WAYLAND_DISPLAY": st["display"], "STARLING_AGENT_DESKTOP": "1"}
+    e.pop("DISPLAY", None)
+    if st.get("bus"): e["DBUS_SESSION_BUS_ADDRESS"] = st["bus"]
+    return e
+
+def wait(test, seconds, what):
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        v = test()
+        if v: return v
+        time.sleep(0.05)
+    raise Problem(what)
+
+def start():
+    if load(): return print("Already running")
+    host = own_socket(); display = Path(host).name.split(".")[1]
+    before = {str(p) for p in RUN.glob("niri.*.sock")}; seen = {w["id"] for w in niri(host, "windows")}
+    e = {**os.environ, "NIRI_SOCKET": host, "WAYLAND_DISPLAY": display, "STARLING_AGENT_DESKTOP": "1"}
+    with open(RUN / "starling-desktop.log", "w") as log:
+        subprocess.Popen(["systemd-run", "--user", "--scope", "--quiet", "--collect", "--slice=app.slice", "dbus-run-session", "--", "niri", "-c", CONFIG],
+                         env=e, stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True)
+    sock = wait(lambda: next((str(p) for p in RUN.glob("niri.*.sock") if str(p) not in before), None), 15,
+                f"The agent desktop didn't start. See {RUN}/starling-desktop.log")
+    _, disp, pid, _ = Path(sock).name.split(".")
+    penv = dict(x.split("=", 1) for x in Path(f"/proc/{pid}/environ").read_bytes().decode(errors="replace").split("\0") if "=" in x)
+    win = wait(lambda: next((w for w in niri(host, "windows") if w["id"] not in seen and w.get("pid") == int(pid)), None), 10, "Its window didn't open")
+    STATE.write_text(json.dumps({"pid": int(pid), "socket": sock, "display": disp, "bus": penv.get("DBUS_SESSION_BUS_ADDRESS", ""), "window": win["id"]}))
+    niri(host, "action", "move-window-to-workspace", "--window-id", str(win["id"]), "--focus", "false", "255", js=False)
+    wait(lambda: niri(sock, "outputs"), 5, "It has no screen")
+    print("The agent desktop is running. See it with Super+Shift+U or: starling desktop show")
+
+def stop():
+    st = load()
+    if not st: return print("Not running")
+    os.kill(st["pid"], signal.SIGTERM)
+    wait(lambda: not Path(f"/proc/{st['pid']}").exists(), 10, "It didn't stop")
+    STATE.unlink(missing_ok=True); print("Stopped")
+
+def show():
+    st = need(); host = own_socket()
+    here = next((w for w in niri(host, "windows") if w["id"] == st["window"]), None)
+    if here and here.get("is_focused"): niri(host, "action", "focus-workspace-previous", js=False)
+    else: niri(host, "action", "focus-window", "--id", str(st["window"]), js=False)
+
+def size(st):
+    o = next(iter(niri(st["socket"], "outputs").values()))["logical"]
+    return o["width"], o["height"]
+
+class Pointer:
+    """zwlr_virtual_pointer_v1 over the Wayland socket: no root, no input device."""
+    def __init__(self, st):
+        self.s = socket.socket(socket.AF_UNIX); self.s.settimeout(5); self.s.connect(str(RUN / st["display"]))
+        self.id, self.buf, self.size = 3, b"", size(st)
+        self.send(1, 1, struct.pack("<I", 2)); names = self.sync(); want = "zwlr_virtual_pointer_manager_v1"
+        if want not in names: raise Problem("niri offers no virtual pointer")
+        mgr, self.p = self.new(), self.new(); raw = want.encode() + b"\0"; raw += b"\0" * (-len(raw) % 4)
+        self.send(2, 0, struct.pack("<II", names[want], len(want) + 1) + raw + struct.pack("<II", 1, mgr))
+        self.send(mgr, 0, struct.pack("<II", 0, self.p))
+    def new(self): self.id += 1; return self.id - 1
+    def send(self, obj, op, body=b""): self.s.sendall(struct.pack("<II", obj, (8 + len(body)) << 16 | op) + body)
+    def sync(self):
+        cb = self.new(); self.send(1, 0, struct.pack("<I", cb)); names = {}
+        while True:
+            while len(self.buf) >= 8:
+                obj, word = struct.unpack_from("<II", self.buf); n = word >> 16
+                if len(self.buf) < n: break
+                body, self.buf = self.buf[8:n], self.buf[n:]
+                if obj == 1 and word & 0xffff == 0: raise Problem("niri refused: " + body[12:].rstrip(b"\0").decode(errors="replace"))
+                if obj == 2 and word & 0xffff == 0:
+                    name, ln = struct.unpack_from("<II", body); names[body[8:8 + ln - 1].decode()] = name
+                elif obj == cb: return names
+            chunk = self.s.recv(65536)
+            if not chunk: raise Problem("The agent desktop went away")
+            self.buf += chunk
+    def ms(self): return int(time.monotonic() * 1000) & 0xffffffff
+    def frame(self): self.send(self.p, 4); self.sync()
+    def move(self, x, y):
+        w, h = self.size
+        if not (0 <= x < w and 0 <= y < h): raise Problem(f"{x},{y} is outside the agent desktop ({w}x{h})")
+        self.send(self.p, 1, struct.pack("<IIIII", self.ms(), round(x * 100), round(y * 100), w * 100, h * 100)); self.frame()
+    def button(self, code, down): self.send(self.p, 2, struct.pack("<III", self.ms(), code, down)); self.frame()
+    def scroll(self, n):
+        step = 1 if n > 0 else -1
+        for _ in range(min(abs(n), 100)):
+            self.send(self.p, 5, struct.pack("<I", 0)); self.send(self.p, 7, struct.pack("<IIii", self.ms(), 0, 15 * 256 * step, step)); self.frame(); time.sleep(.02)
+
+def wtype(st, args):
+    r = sh(["wtype", *args], env_for(st))
+    if r.returncode: raise Problem(r.stderr.strip() or "Typing failed")
+
+def main(a):
+    c, a = (a[0] if a else "help"), a[1:]
+    if c == "start": start()
+    elif c == "stop": stop()
+    elif c == "show":
+        if not load(): start()
+        show()
+    elif c == "status":
+        st = load(); print(json.dumps({"running": bool(st), **({"size": size(st)} if st else {})}))
+    elif c == "run":
+        if not a: raise Problem("Run what?")
+        st = need(); args = shlex.split(a[0]) if len(a) == 1 else a; seen = {w["id"] for w in niri(st["socket"], "windows")}
+        try: subprocess.Popen(args, env=env_for(st), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        except FileNotFoundError: raise Problem(f"{args[0]} isn't installed")
+        w = wait(lambda: next((w for w in niri(st["socket"], "windows") if w["id"] not in seen), None), 20, "Started, but no window opened")
+        print(json.dumps({k: w.get(k) for k in ("id", "app_id", "title")}))
+    elif c == "windows":
+        print(json.dumps([{k: w.get(k) for k in ("id", "app_id", "title", "is_focused")} for w in niri(need()["socket"], "windows")]))
+    elif c == "shot":
+        st = need(); f = Path(a[0] if a else RUN / "starling-desktop.png").absolute(); name = next(iter(niri(st["socket"], "outputs")))
+        r = sh(["dms", "screenshot", "output", "-o", name, "--no-clipboard", "--no-notify", "--dir", str(f.parent), "--filename", f.name], env_for(st))
+        if r.returncode or not f.exists(): raise Problem("No picture: " + r.stderr.strip()[-200:])
+        print(f)
+    elif c in ("click", "move"):
+        p = Pointer(need()); p.move(float(a[0]), float(a[1]))
+        if c == "click":
+            code = {"left": 0x110, "right": 0x111, "middle": 0x112}[next((x for x in a[2:] if x != "double"), "left")]
+            time.sleep(.03)
+            for i in range(2 if "double" in a[2:] else 1):
+                if i: time.sleep(.06)
+                p.button(code, 1); time.sleep(.02); p.button(code, 0)
+    elif c == "scroll":
+        p = Pointer(need())
+        if len(a) >= 3: p.move(float(a[1]), float(a[2])); time.sleep(.03)
+        p.scroll(int(a[0]))
+    elif c == "type": wtype(need(), ["--", " ".join(a)])
+    elif c == "key":
+        *mods, key = a[0].split("+"); mods = [{"super": "logo", "control": "ctrl"}.get(m.lower(), m.lower()) for m in mods]
+        if not key or any(m not in ("ctrl", "alt", "shift", "logo") for m in mods): raise Problem(f"Unknown keys: {a[0]}")
+        wtype(need(), [x for m in mods for x in ("-M", m)] + ["-k", key] + [x for m in reversed(mods) for x in ("-m", m)])
+    else: print(HELP)
+
+if __name__ == "__main__":
+    try: main(sys.argv[1:])
+    except (IndexError, KeyError, ValueError): print(HELP, file=sys.stderr); sys.exit(2)
+    except (Problem, OSError, subprocess.SubprocessError) as e: print(f"starling desktop: {e}", file=sys.stderr); sys.exit(1)

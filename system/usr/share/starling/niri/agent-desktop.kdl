@@ -1,0 +1,17 @@
+// The agent's own desktop (starling desktop): plain, no shell, no hotkeys beyond niri's own window
+hotkey-overlay {
+    skip-at-startup
+}
+animations {
+    off
+}
+prefer-no-csd
+layout {
+    gaps 8
+    background-color "#11131c"
+    default-column-width { proportion 1.0; }
+    focus-ring {
+        width 2
+        active-color "#7459d9"
+    }
+}

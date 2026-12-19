@@ -1,0 +1,7 @@
+[Unit]
+Description=Give your agents Starling's skills
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/starling skills
+[Install]
+WantedBy=graphical-session.target

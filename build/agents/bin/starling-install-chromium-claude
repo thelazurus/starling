@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Omarchy adds the Claude extension to Chrome here; Starling leaves browsers alone
+exit 0

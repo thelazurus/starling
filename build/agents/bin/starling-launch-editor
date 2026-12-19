@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+t=false; [[ ${1:-} == --terminal ]] && { t=true; shift; }
+$t && exec "${EDITOR:-$(command -v nano || command -v vi)}" "$@"; exec xdg-open "$1"

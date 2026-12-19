@@ -1,0 +1,14 @@
+# Test VM only: never publish this one. Adds a throwaway login (test / starling) and key-only SSH.
+FROM localhost/starling:dev
+RUN useradd -m -G wheel -s /bin/bash test && echo 'test:starling' | chpasswd \
+ && install -d -m700 -o test -g test ~test/.ssh \
+ && printf 'PasswordAuthentication no\nKbdInteractiveAuthentication no\nPermitRootLogin no\n' > /etc/ssh/sshd_config.d/00-starling-vm.conf \
+ && systemctl enable sshd.service
+COPY --chown=1000:1000 --chmod=600 forge.pub /var/home/test/.ssh/authorized_keys
+# First boot re-applies presets, and Fedora's turn sshd off; ours has to sort first.
+RUN printf 'enable sshd.service\n' > /usr/lib/systemd/system-preset/00-starling-vm.preset
+# About the laptop's size after scaling, for the desktop and the login screen.
+RUN printf 'output "Virtual-1" {\n    mode "1920x1200"\n}\n' > /etc/niri/vm.kdl \
+ && printf 'include "/etc/niri/vm.kdl"\n' >> /etc/niri/local.kdl \
+ && mkdir -p /etc/greetd/niri && printf 'include "/etc/niri/vm.kdl"\n' >> /etc/greetd/niri/config.kdl \
+ && niri validate -c /etc/niri/local.kdl && niri validate -c /etc/greetd/niri/config.kdl

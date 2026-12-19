@@ -1,0 +1,43 @@
+name = "Qwen3.8 Flash Next"
+runtime = "tensorfold"
+vendor = "qwen"
+architecture = "moe"
+# Screenshots and photos through the checkpoint's Qwen-VL tower, which --vision loads.
+input = ["text", "image"]
+
+[[hardware]]
+gpu = "nvidia-gb10"
+measured = "measurements/qwen3.8-flash-next-tensorfold-gb10.toml"
+
+[[hardware]]
+gpu = "nvidia-n1x"
+measured = "measurements/qwen3.8-flash-next-tensorfold-n1x.toml"
+
+# TensorFold's MLX affine 4-bit, group-32 export with its MTP head, which the native CUDA family serves
+# on its own kernels. It uploads 73 GiB; the n-gram tables stay mapped from the shards.
+[[artifacts]]
+repo = "TensorFold/Qwen3.8-Flash-Next-MLX-4bit-MTP"
+revision = "2b170fa6309d5d1ee380b35636075fac7945f286"
+license = "other (Qwen3.8-Flash-Next model license, see the model card)"
+files = ["*.safetensors", "*.json", "chat_template.jinja", "merges.txt", "vocab.json"]
+dest = "target"
+model = "."
+
+# Measured on a DGX Spark through HumanEval and ten 64K- and 200K-token needle prompts: 73 GiB at
+# load, about 88 GiB at peak once the prompt cache holds a long conversation. The peaks come from the
+# locally built image of the same commit; the published one loads the same 71 GiB model and benches alike.
+[[variant]]
+ctx = 262144
+peak_ram_gib = 89
+peak_gpu_gib = 86
+
+[sampling]
+temperature = 1.0
+top_p = 0.95
+top_k = 20
+
+# One stream, so the memory a second one would take (7.9 GiB at the full window) goes to the prompt
+# cache instead: it keeps a conversation where its last turn ended, so an agent's next turn resumes
+# instead of prefilling again. On a Spark the cache gets all 8 GiB asked for and fills it on long runs.
+[server]
+args = ["--parallel", "1", "--prompt-cache-gib", "8", "--max-tokens", "65536", "--vision", "--vision-max-images", "50"]

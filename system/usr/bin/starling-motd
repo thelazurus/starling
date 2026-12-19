@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+[[ -e "${XDG_CONFIG_HOME:-$HOME/.config}/starling/no-show-user-motd" ]] && exit 0
+t=$'\e[38;2;47;181;160m' r=$'\e[0m'
+cat <<M
+
+  ${t}★ Starling${r}
+
+  ${t}Super+K${r}              all shortcuts
+  ${t}starling update${r}      get the latest system
+  ${t}starling rollback${r}    go back to the previous one
+  ${t}starling tools${r}       resets and other fixes
+  Hide this: ${t}starling tools toggle-user-motd${r}
+
+M

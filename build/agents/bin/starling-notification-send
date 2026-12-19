@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Omarchy's options, sent as a Dux notification
+u=normal t=-1 img="" args=() id="" act=() ; while (($#)); do case $1 in
+  --exec) shift; act=("$@"); break ;;
+  -u|--urgency) u=$2; shift 2 ;; -t|--expire-time) t=$2; shift 2 ;; --image|-i|--icon) img=$2; shift 2 ;; -r|--replace-id) id=$2; shift 2 ;;
+  -g|--glyph|--app-name) shift 2 ;; --body-text) args+=("$2"); shift 2 ;; --sticky) t=0; shift ;; --transient|-p|--print-id) shift ;; --) shift; args+=("$@"); break ;;
+  --*=*) set -- "${1%%=*}" "${1#*=}" "${@:2}" ;; *) args+=("$1"); shift ;; esac; done
+o=(-a Starling -n starling -u "$u" -t "$t"); [[ $img ]] && o+=(-i "$img"); [[ $id ]] && o+=(-r "$id")
+if ((${#act[@]})); then ( [[ $(dms notify "${o[@]}" -A go=Open "${args[@]:0:2}" 2>/dev/null) == *go* ]] && "${act[@]}" ) >/dev/null 2>&1 & else dms notify "${o[@]}" "${args[@]:0:2}" >/dev/null 2>&1; fi
+exit 0

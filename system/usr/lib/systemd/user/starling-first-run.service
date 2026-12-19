@@ -1,0 +1,12 @@
+[Unit]
+Description=Ask which browser you want, the first time you sign in
+After=graphical-session.target dms.service
+PartOf=graphical-session.target
+ConditionPathExists=!%h/.config/starling/browser-asked
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/starling browser first-run
+# The install window it opens has to outlive the question
+KillMode=process
+[Install]
+WantedBy=graphical-session.target

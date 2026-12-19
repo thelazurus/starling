@@ -1,0 +1,13 @@
+[Unit]
+Description=Starling dictation (Voxtype)
+PartOf=graphical-session.target
+After=graphical-session.target
+# Does nothing until a speech model is downloaded: voxtype setup --download --model base.en
+ConditionPathExistsGlob=%h/.local/share/voxtype/models/*
+
+[Service]
+ExecStart=/usr/bin/voxtype --no-hotkey daemon
+Restart=on-failure
+
+[Install]
+WantedBy=graphical-session.target

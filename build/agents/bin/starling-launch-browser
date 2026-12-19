@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# starling-launch-browser [--private] <url>
+priv=false; [[ ${1:-} == --private ]] && { priv=true; shift; }
+[[ ${1:-} =~ ^https?:// ]] || { echo "Not a web address" >&2; exit 1; }
+if $priv; then
+  for b in brave-origin brave-browser chromium-browser chromium google-chrome; do command -v $b >/dev/null && exec setsid -f $b --incognito "$1" >/dev/null 2>&1; done
+  [[ -x $HOME/.local/bin/brave-origin && $(xdg-settings get default-web-browser) == brave-origin.desktop ]] && exec setsid -f "$HOME/.local/bin/brave-origin" --incognito "$1" >/dev/null 2>&1
+  command -v firefox >/dev/null && exec setsid -f firefox --private-window "$1" >/dev/null 2>&1
+  for b in com.brave.Browser org.chromium.Chromium com.google.Chrome; do flatpak info $b >/dev/null 2>&1 && exec setsid -f flatpak run $b --incognito "$1" >/dev/null 2>&1; done
+fi
+$priv && flatpak info org.mozilla.firefox >/dev/null 2>&1 && exec setsid -f flatpak run org.mozilla.firefox --private-window "$1" >/dev/null 2>&1
+[[ $(xdg-settings get default-web-browser 2>/dev/null) ]] || { starling-notification-send -u critical "No web browser yet" "Install one from the menu: Install, Apps from the store."; exit 1; }
+exec xdg-open "$1"

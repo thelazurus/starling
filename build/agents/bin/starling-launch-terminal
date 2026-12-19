@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# starling-launch-terminal [--dir=D] [--app-id=ID] [-e] <command...>
+id=org.starling.terminal; while [[ ${1:-} == --* ]]; do case $1 in --dir=*) cd "${1#--dir=}" 2>/dev/null ;; --app-id=*) id=${1#--app-id=} ;; --) shift; break ;; esac; shift; done
+[[ ${1:-} == -e ]] && shift
+exec setsid -f starling-launch-app -- foot --app-id="$id" "$@" </dev/null >/dev/null 2>&1

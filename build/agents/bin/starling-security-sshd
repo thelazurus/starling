@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Other machines reach a shared model over SSH
+systemctl is-active -q sshd && exit 0
+echo "Sharing a model needs this computer's SSH server, so other machines you have keys on can sign in."
+read -rp "Turn it on? [y/N] " a; [[ $a == [yY]* ]] || exit 130
+sudo systemctl enable --now sshd

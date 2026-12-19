@@ -1,0 +1,89 @@
+[
+  {"id":"apps","icon":"apps","label":"Apps","apps":true},
+  {"id":"agents","icon":"smart_toy","label":"Agents","items":[
+    {"icon":"terminal","label":"Open my agent","keys":"claude codex ask chat","cmd":"starling agent"},
+    {"icon":"monitoring","label":"Agents panel","keys":"usage limits quota","cmd":"starling panel"},
+    {"icon":"forum","label":"Roundtable","cmd":"starling drop roundtable"},
+    {"icon":"desktop_windows","label":"Agent desktop","keys":"computer use","cmd":"starling desktop show"},
+    {"icon":"mic","label":"Dictation on or off","keys":"voice speech","cmd":"voxtype record toggle"},
+    {"icon":"palette","label":"Make a theme","cmd":"starling make theme"},
+    {"icon":"extension","label":"Make a plugin","cmd":"starling make plugin"},
+    {"icon":"deployed_code","label":"Make an app","cmd":"starling make app"},
+    {"icon":"sports_esports","label":"Make a game","cmd":"starling make game"},
+    {"icon":"memory","label":"Local models","keys":"llm offline","term":"starling models list"},
+    {"icon":"rule","label":"Share my instructions with every agent","term":"starling instructions"}
+  ]},
+  {"id":"look","icon":"palette","label":"Look","items":[
+    {"icon":"format_paint","label":"Theme","keys":"colors colours","cmd":"starling theme"},
+    {"icon":"wallpaper","label":"Wallpaper","keys":"background","cmd":"dms ipc call dankdash wallpaper"},
+    {"icon":"dark_mode","label":"Light or dark","cmd":"dms ipc call theme toggle"},
+    {"icon":"text_fields","label":"Fonts","cmd":"dms ipc call settings openWith theme_fonts"},
+    {"icon":"interests","label":"Icons","cmd":"dms ipc call settings openWith theme_icons"},
+    {"icon":"toolbar","label":"Bar","cmd":"dms ipc call settings openWith dankbar_widgets"},
+    {"icon":"dock_to_bottom","label":"Dock","cmd":"dms ipc call settings openWith dock_general"},
+    {"icon":"animation","label":"Animations","cmd":"dms ipc call settings openWith motion"},
+    {"icon":"lock","label":"Lock screen","cmd":"dms ipc call settings openWith lock_screen"}
+  ]},
+  {"id":"capture","icon":"screenshot_region","label":"Capture","items":[
+    {"icon":"screenshot_region","label":"Screenshot of an area","cmd":"dms screenshot"},
+    {"icon":"fullscreen","label":"Screenshot of the screen","cmd":"dms screenshot full"},
+    {"icon":"select_window","label":"Screenshot of a window","cmd":"dms screenshot window"},
+    {"icon":"document_scanner","label":"Copy text from the screen","keys":"ocr","cmd":"zocr screenshot"},
+    {"icon":"colorize","label":"Pick a color","keys":"colour","cmd":"dms ipc call color-picker toggle"}
+  ]},
+  {"id":"toggle","icon":"toggle_on","label":"Toggle","items":[
+    {"icon":"do_not_disturb_on","label":"Do not disturb","keys":"notifications silence","cmd":"dms ipc call notifications toggleDoNotDisturb"},
+    {"icon":"nightlight","label":"Night light","cmd":"dms ipc call night toggle"},
+    {"icon":"coffee","label":"Stay awake","keys":"idle sleep caffeine","cmd":"dms ipc call inhibit toggle"},
+    {"icon":"speed","label":"Power profile","keys":"battery performance","cmd":"dms ipc call powerprofile toggle"},
+    {"icon":"dock_to_bottom","label":"Dock","cmd":"dms ipc call dock toggle"},
+    {"icon":"toolbar","label":"Bar","cmd":"dms ipc call bar toggle index 0"}
+  ]},
+  {"id":"setup","icon":"settings","label":"Setup","items":[
+    {"icon":"settings","label":"All settings","cmd":"dms ipc call settings open"},
+    {"icon":"wifi","label":"Wi-Fi","keys":"network internet","cmd":"dms ipc call settings openWith network_wifi"},
+    {"icon":"bluetooth","label":"Bluetooth and quick controls","cmd":"dms ipc call control-center toggle"},
+    {"icon":"volume_up","label":"Sound","keys":"audio speaker microphone","cmd":"dms ipc call settings openWith audio"},
+    {"icon":"monitor","label":"Displays","keys":"screen resolution scale","cmd":"dms ipc call settings openWith display_config"},
+    {"icon":"touchpad_mouse","label":"Mouse and touchpad","cmd":"dms ipc call settings openWith mouse_touchpad"},
+    {"icon":"keyboard","label":"Keyboard shortcuts","keys":"hotkeys bindings","cmd":"dms ipc call settings openWith keybinds"},
+    {"icon":"star","label":"Default apps","cmd":"dms ipc call settings openWith default_apps"},
+    {"icon":"battery_full","label":"Power and sleep","cmd":"dms ipc call settings openWith power_sleep"},
+    {"icon":"extension","label":"Plugins","cmd":"dms ipc call settings openWith plugins"},
+    {"icon":"tune","label":"My hotkeys file","keys":"niri config","cmd":"mkdir -p ~/.config/niri && touch ~/.config/niri/local.kdl && xdg-open ~/.config/niri/local.kdl"}
+  ]},
+  {"id":"install","icon":"download","label":"Install","items":[
+    {"icon":"storefront","label":"Apps from the store","keys":"bazaar flatpak","cmd":"flatpak run io.github.kolunmi.Bazaar"},
+    {"icon":"public","label":"Browser","keys":"firefox brave origin zen chromium chrome default","cmd":"starling browser pick"},
+    {"icon":"description","label":"Office (LibreOffice)","keys":"word excel documents spreadsheet","term":"flatpak install -y --system flathub org.libreoffice.LibreOffice"},
+    {"icon":"mail","label":"Email (Thunderbird)","keys":"mail","term":"flatpak install -y --system flathub org.mozilla.Thunderbird"},
+    {"icon":"language","label":"Web app","keys":"site pwa","term":"starling webapp add"},
+    {"id":"install-agent","icon":"smart_toy","label":"Agent","items":[
+      {"icon":"smart_toy","label":"Claude Code","term":"starling install claude"},
+      {"icon":"smart_toy","label":"Codex","term":"starling install codex"},
+      {"icon":"smart_toy","label":"Antigravity","term":"starling install agy"},
+      {"icon":"smart_toy","label":"OpenCode","term":"starling install opencode"},
+      {"icon":"smart_toy","label":"Pi","term":"starling install pi"},
+      {"icon":"smart_toy","label":"Grok","term":"starling install grok"},
+      {"icon":"smart_toy","label":"Cursor","term":"starling install cursor-agent"},
+      {"icon":"smart_toy","label":"GitHub Copilot","term":"starling install copilot"},
+      {"icon":"smart_toy","label":"Kimi Code","term":"starling install kimi"}
+    ]}
+  ]},
+  {"id":"learn","icon":"school","label":"Learn","items":[
+    {"icon":"keyboard","label":"Shortcuts","keys":"hotkeys help","cmd":"niri msg action show-hotkey-overlay"},
+    {"icon":"menu_book","label":"niri manual","cmd":"xdg-open https://niri-wm.github.io/niri/"},
+    {"icon":"menu_book","label":"Dux Shell manual","cmd":"xdg-open https://duxlabs.dev/docs/"}
+  ]},
+  {"id":"system","icon":"power_settings_new","label":"System","items":[
+    {"icon":"lock","label":"Lock","cmd":"dms ipc call lock lock"},
+    {"icon":"bedtime","label":"Sleep","keys":"suspend","cmd":"systemctl suspend"},
+    {"icon":"logout","label":"Sign out","keys":"logout","confirm":"Sign out","cmd":"niri msg action quit --skip-confirmation"},
+    {"icon":"restart_alt","label":"Restart","keys":"reboot","confirm":"Restart","cmd":"systemctl reboot"},
+    {"icon":"power_settings_new","label":"Shut down","keys":"poweroff","confirm":"Shut down","cmd":"systemctl poweroff"},
+    {"icon":"system_update","label":"Update Starling","term":"starling update"},
+    {"icon":"history","label":"Go back to the previous version","keys":"rollback","confirm":"Go back at the next restart","term":"starling rollback"},
+    {"icon":"monitoring","label":"Activity","keys":"task manager processes","cmd":"dms ipc call processlist toggle"},
+    {"icon":"info","label":"About","term":"starling-fetch; starling version"}
+  ]}
+]

@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# A small floating terminal for one command; waits for a key at the end unless it was cancelled
+exec starling-launch-terminal --app-id=org.starling.dialog -e /usr/libexec/starling-run bash -c "$*"'; c=$?; ((c == 130)) && exit; echo; ((c)) && echo "Something went wrong ($c)." || echo "Done."; read -rsn1 -p "Press any key to close"'

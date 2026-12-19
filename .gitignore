@@ -1,0 +1,6 @@
+build/cache/
+vm/forge.pub
+reference/
+# signing keys: only the public half (build/keys/starling.pub) belongs here
+*.private
+*.key

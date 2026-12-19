@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Only what the agent commands ask: light or dark
+[[ ${1:-} == mode ]] && exec dms ipc call theme getMode; echo "${2:-}"

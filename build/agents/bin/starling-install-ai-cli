@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Install a coding agent with its maker's own installer, into your home.
+# usage: starling-install-ai-cli [--check|--package] <agent>
+mode=install; [[ ${1:-} == --check || ${1:-} == --package ]] && { mode=${1#--}; shift; }
+agent=${1:-}; cmd=$agent
+case $agent in
+  claude) name="Claude Code" url=https://claude.ai/install.sh ;;
+  codex) name=Codex url=https://chatgpt.com/codex/install.sh ;;
+  agy) name=Antigravity url=https://antigravity.google/cli/install.sh ;;
+  opencode) name=OpenCode url=https://opencode.ai/install ;;
+  pi) name=Pi url=https://pi.dev/install.sh ;;
+  grok) name=Grok url=https://x.ai/cli/install.sh ;;
+  cursor-agent) name="Cursor CLI" url=https://cursor.com/install ;;
+  copilot) name="GitHub Copilot" url=https://gh.io/copilot-install ;;
+  kimi) name="Kimi Code" url=https://code.kimi.com/install.sh ;;
+  omp) name="Oh My Pi" url=https://omp.sh/install ;;
+  devin) name="Devin CLI" url=https://cli.devin.ai/install.sh ;;
+  amp) name=Amp url=https://ampcode.com/install.sh ;;
+  kilo) name=Kilo url=https://kilo.ai/cli/install ;;
+  crush|muse|ori|qwen|dsh|mcode|freebuff|hermes|openclaw) name=$agent url="" ;;
+  *) echo "usage: starling-install-ai-cli [--check|--package] <agent>" >&2; exit 1 ;;
+esac
+[[ $mode == package ]] && { echo "$agent"; exit 0; }
+installed() { type -aP "$cmd" | grep -vFm1 /starling/agent-accounts/bin/; }
+if [[ $mode == check ]]; then installed >/dev/null; exit; fi
+if ! installed >/dev/null; then
+  [[ $url ]] || { echo "Starling can't install $name for you yet. Install it yourself and it will show up here."; exit 1; }
+  echo "This downloads and runs the official $name installer: $url"
+  # In a terminal it asks. From the agents panel there is none, and clicking the agent was the answer.
+  if [[ -t 0 ]]; then read -rp "Install $name for your user? [y/N] " a; [[ $a == [yY]* ]] || { echo "Nothing was installed."; exit 130; }; fi
+  f=$(mktemp); trap 'rm -f "$f"' EXIT
+  curl -fsSL "$url" -o "$f" || { echo "Couldn't download the installer."; exit 1; }
+  if [[ $(head -n1 "$f") == *bash* ]]; then bash "$f"; else sh "$f"; fi || { echo "The $name installer reported a problem."; exit 1; }
+  hash -r; exec /usr/libexec/starling-run "$0" "$agent"   # again, now that its folder may exist
+fi
+starling-agent-account-dispatch "$agent"; starling-agent-integrate-herdr "$agent"
+starling-agent-launcher "$agent" || true; starling-agent-instructions "$agent" >/dev/null || true; starling skills
