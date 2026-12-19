@@ -18,6 +18,7 @@ A Fedora image-based desktop: niri + Dux Shell, with an Omarchy-like layer on to
 | `system/usr/libexec/starling-brave-origin` | Brave Origin from Brave's signed package, in the user's home, with a daily update timer. Drop it if Flathub ever carries it |
 | `themes/` | palettes, in Omarchy's format |
 | `vm/`, `make-vm.sh` | test VM only (weak password): never publish that image |
+| `make-usb.sh` | installs the published image onto a USB stick (or an image for one): keeps changes, updates itself, grows to fill the stick |
 | `build-local.sh` | build `localhost/starling:dev` |
 
 Maintenance: refresh the base (`podman pull ghcr.io/zirconium-dev/zirconium:latest`), rebuild, test in the VM. The build stops if the base
