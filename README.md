@@ -36,3 +36,8 @@ changes something Starling relies on. Workaround to remove one day: the `boot.au
 
 Needs the repository secrets `SIGNING_KEY` and `SIGNING_PASSWORD`; the public half is `build/keys/starling.pub`, which also goes into the
 image so that machines accept only signed updates. GitHub pauses scheduled builds after 60 days without a commit.
+
+## License
+
+MIT for what is written here. `vendor/omarchy/` is Omarchy's, also MIT, with its own LICENSE. The finished image is built on
+Zirconium (AGPL v3 or later) and Fedora, which keep their own licenses; see `system/usr/share/starling/licenses/CREDITS.txt`.
