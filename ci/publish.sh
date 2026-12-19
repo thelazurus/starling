@@ -9,7 +9,7 @@ printf %s "${SIGNING_KEY:?}" > "$w/key"; printf %s "${SIGNING_PASSWORD:?}" > "$w
 printf 'docker:\n  %s:\n    use-sigstore-attachments: true\n' "$repo" > "$w/d/starling.yaml"
 jq -n --arg r "$repo" --arg k "$(realpath "$pub")" '{default:[{type:"reject"}],transports:{docker:{($r):[{type:"sigstoreSigned",keyPath:$k,signedIdentity:{type:"matchRepository"}}]}}}' > "$w/policy.json"
 s=(skopeo --registries.d "$w/d")
-"${s[@]}" copy --dest-tls-verify="$tls" --dest-compress-format zstd --digestfile "$w/digest" --sign-by-sigstore-private-key "$w/key" --sign-passphrase-file "$w/pass" "containers-storage:$img" "docker://$repo:$version"
+podman unshare "${s[@]}" copy --dest-tls-verify="$tls" --dest-compress-format zstd --digestfile "$w/digest" --sign-by-sigstore-private-key "$w/key" --sign-passphrase-file "$w/pass" "containers-storage:$img" "docker://$repo:$version"
 digest=$(<"$w/digest")
 # What a machine does: accept it only with our signature. Manifest and signature, no need to download it all again.
 "${s[@]}" --policy "$w/policy.json" copy -q --src-tls-verify="$tls" --dest-tls-verify="$tls" --preserve-digests "docker://$repo@$digest" "docker://$repo:latest"
