@@ -31,10 +31,11 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
         run: |
-          # the digest of the x86 image, which is what a build records; the tag itself covers several architectures
-          base=$(skopeo inspect --raw docker://ghcr.io/zirconium-dev/zirconium:latest | jq -er '.manifests[] | select(.platform.architecture == "amd64" and .platform.os == "linux") | .digest')
-          last=$(skopeo inspect --format '{{index .Labels "starling.base"}} {{index .Labels "starling.commit"}}' "docker://$REPO:latest" 2>/dev/null || true)
-          if [[ $EVENT == schedule && $last == "$base $GITHUB_SHA" ]]; then echo "Nothing changed since the last build."; else echo "go=true" >> "$GITHUB_OUTPUT"; fi
+          # podman records either the tag's digest or the x86 image's, depending on its version: know both
+          skopeo inspect --raw docker://ghcr.io/zirconium-dev/zirconium:latest > /tmp/base.json
+          base="sha256:$(sha256sum < /tmp/base.json | cut -d' ' -f1) $(jq -r '.manifests[]? | select(.platform.architecture == "amd64") | .digest' /tmp/base.json)"
+          last=$(skopeo inspect --format '{{index .Labels "starling.commit"}} {{index .Labels "starling.base"}}' "docker://$REPO:latest" 2>/dev/null || true)
+          if [[ $EVENT == schedule && $last == "$GITHUB_SHA "sha256:* && " $base " == *" ${last#* } "* ]]; then echo "Nothing changed since the last build."; else echo "go=true" >> "$GITHUB_OUTPUT"; fi
       - name: Get the base image and check its signature
         if: steps.new.outputs.go
         run: |
