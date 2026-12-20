@@ -12,6 +12,7 @@ A Fedora image-based desktop: niri + Dux Shell, with an Omarchy-like layer on to
 | `build/packages.sh`, `build/keys/` | extra packages, in a cached layer; Terra's public signing key |
 | `vendor/omarchy/` | untouched copy of Omarchy's agents panel, its commands and its local model engine (MIT). Refresh with `vendor/import.sh` |
 | `build/agents/` | `port.py` converts that copy for Starling and Dux; `bin/` holds our versions of the commands that needed Arch or Hyprland |
+| `build/virtualization.sh` | virtual machines (virt-manager, KVM, virtual TPM) and FreeRDP, in their own layer. Managing VMs asks for your password; `sudo usermod -aG libvirt $USER` stops that, but gives every program you run that power |
 | `build/boot.sh`, `build/boot/` | the boot screen, in its own cached layer (it rebuilds the 239 MB initramfs) |
 | `system/usr/share/flatpak/preinstall.d/starling.preinstall` | default apps, from Flathub (installed on first boot, and again when this list changes) |
 | `system/usr/share/applications/niri-mimeapps.list` | which app opens what |

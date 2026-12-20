@@ -4,6 +4,7 @@ FROM ${BASE}
 ARG VOXTYPE_VERSION=1.3.2
 RUN --mount=type=bind,source=build/packages.sh,target=/tmp/packages.sh,z --mount=type=bind,source=build/keys,target=/tmp/keys,z bash /tmp/packages.sh
 RUN --mount=type=bind,source=build/boot.sh,target=/tmp/boot.sh,z --mount=type=bind,source=build/boot,target=/tmp/boot,z bash /tmp/boot.sh
+RUN --mount=type=bind,source=build/virtualization.sh,target=/tmp/virtualization.sh,z bash /tmp/virtualization.sh
 COPY system/ /
 COPY themes/ /usr/share/starling/palettes/
 RUN --mount=type=bind,source=build,target=/tmp/build,z --mount=type=bind,source=vendor,target=/tmp/vendor,z \
