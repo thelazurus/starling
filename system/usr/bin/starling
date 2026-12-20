@@ -121,6 +121,7 @@ theme() {
   local want end=$((SECONDS + 15)); want=$(jq -r .primary "$d/theme.json")
   until applied "$want"; do ((SECONDS < end)) || die "Dux didn't switch to $t"; sleep 0.1; done
   echo "$t" > "$conf/theme"; wallpaper_for "$t"
+  command -v dms-greeter >/dev/null 2>&1 && dms-greeter sync >/dev/null 2>&1 || true
   echo "Theme: $t (new terminals use it too)"
 }
 wallpaper_for() { local w; w=$(cat "$conf/wallpapers/$1" 2>/dev/null) || return 0; [[ -f $w ]] && dms ipc call wallpaper set "$w" >/dev/null; return 0; }
@@ -214,6 +215,8 @@ case $c in
   ocr) exec starling-ocr "$@" ;;
   secureboot) exec starling-secureboot "$@" ;;
   biometrics) exec starling-biometrics "$@" ;;
+  tpm) exec starling-tpm "$@" ;;
+  tools) exec starling-tools "$@" ;;
   browser) browser "$@" ;;
   crash) crash "$@" ;;
   desktop) exec /usr/libexec/starling-desktop "$@" ;;
@@ -240,7 +243,8 @@ starling account list|add|use|remove ...          agent subscriptions, more than
 starling models list|use|stop ...                 open models on this computer, for your agents
 starling menu | panel | clock | default <agent>   the menu, agents panel, world clock, default agent
 starling reminder | record | ocr                  reminders, screen recording, screen text OCR
-starling secureboot | biometrics                  guided Secure Boot (sbctl) and fingerprint/face setup
+starling secureboot | biometrics | tpm            guided Secure Boot, fingerprint/face, and LUKS2 TPM unlock
+starling tools [command]                          maintenance tools (TPM unlock, greeter sync, MOTD toggle)
 starling desktop ...                              a separate desktop for agents (see: starling desktop)
 starling drop console|roundtable                  drop-down windows
 starling browser | browser pick                    open your browser, or choose a different one

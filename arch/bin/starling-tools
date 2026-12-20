@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# starling-tools — Starling Arch maintenance & setup helpers.
+set -euo pipefail
+
+conf="${XDG_CONFIG_HOME:-$HOME/.config}/starling"
+cmd=${1:-help}; shift || true
+
+toggle_motd() {
+  mkdir -p "$conf"
+  local f="$conf/no-show-user-motd"
+  if [[ -e $f ]]; then
+    rm -f "$f"
+    echo "Terminal MOTD (fastfetch) enabled."
+  else
+    : > "$f"
+    echo "Terminal MOTD hidden. Run 'starling tools toggle-user-motd' again to restore it."
+  fi
+}
+
+case $cmd in
+  setup-luks-tpm-unlock|tpm) exec starling-tpm "$@" ;;
+  toggle-user-motd|motd) toggle_motd ;;
+  sync-greeter|greeter)
+    if command -v dms-greeter >/dev/null 2>&1; then
+      sudo dms-greeter sync
+      echo "Login screen theme synced."
+    else
+      echo "dms-greeter is not installed." >&2; exit 1
+    fi ;;
+  secureboot) exec starling-secureboot "$@" ;;
+  biometrics) exec starling-biometrics "$@" ;;
+  update) exec starling update "$@" ;;
+  rollback) exec starling rollback "$@" ;;
+  *)
+    cat <<'H'
+starling-tools (or `starling tools <command>`):
+  setup-luks-tpm-unlock   Set up LUKS2 TPM2 auto-unlock (systemd-cryptenroll)
+  secureboot              Guided UEFI Secure Boot setup (sbctl)
+  biometrics              Fingerprint (fprintd) & IR face unlock (howdy)
+  sync-greeter            Sync your DMS theme & wallpaper to the login screen
+  toggle-user-motd        Show or hide fastfetch MOTD in new terminals
+  update                  Update Starling overlay, Arch packages, AUR, and Snapper
+  rollback                List Btrfs Snapper snapshots & rollback instructions
+H
+    ;;
+esac

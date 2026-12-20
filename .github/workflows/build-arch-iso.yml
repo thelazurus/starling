@@ -32,7 +32,9 @@ jobs:
         run: |
           bash -n arch/install.sh arch/sync.sh arch/make-iso.sh \
             arch/bin/starling-secureboot arch/bin/starling-biometrics arch/bin/starling-ocr \
-            system/usr/bin/starling system/usr/bin/starling-fetch system/usr/bin/starling-capture-screenrecording \
+            arch/bin/starling-tpm arch/bin/starling-tools \
+            system/usr/bin/starling system/usr/bin/starling-fetch system/usr/bin/starling-motd \
+            system/usr/bin/starling-capture-screenrecording \
             system/usr/bin/starling-cluster-state system/usr/bin/starling-reminder
           for j in arch/dms/*.json system/usr/share/starling/menu.json system/etc/xdg/quickshell/dms-plugins/*/plugin.json; do
             jq -e . "$j" >/dev/null

@@ -54,6 +54,7 @@
     {"icon":"extension","label":"Plugins","cmd":"dms ipc call settings openWith plugins"},
     {"icon":"fingerprint","label":"Biometrics (fingerprint & face)","keys":"fprintd howdy unlock","term":"starling biometrics"},
     {"icon":"verified_user","label":"Secure Boot (sbctl)","keys":"uefi keys sign","term":"starling secureboot"},
+    {"icon":"key","label":"LUKS2 TPM auto-unlock","keys":"tpm cryptenroll disk unlock","term":"starling tpm"},
     {"icon":"tune","label":"My hotkeys file","keys":"niri config","cmd":"mkdir -p ~/.config/niri && touch ~/.config/niri/local.kdl && xdg-open ~/.config/niri/local.kdl"}
   ]},
   {"id":"install","icon":"download","label":"Install","items":[

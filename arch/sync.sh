@@ -80,7 +80,7 @@ if [[ -d /usr/share/plymouth/themes/bgrt && -d /usr/share/plymouth/themes/spinne
   plymouth-set-default-theme starling 2>/dev/null || true
 fi
 
-# 7. greetd (Dux greeter if installed, else tuigreet fallback)
+# 7. greetd (Dux greeter if installed, else tuigreet fallback) + Starling login theme cache
 install -d /etc/greetd
 if command -v dms-greeter >/dev/null 2>&1; then
   cat > /etc/greetd/config.toml <<'GREETD'
@@ -91,6 +91,11 @@ vt = 1
 command = "/usr/bin/dms-greeter --command niri"
 user = "greeter"
 GREETD
+  if getent group greeter >/dev/null 2>&1; then
+    install -d -o greeter -g greeter -m 2770 /var/cache/dms-greeter
+    [[ -f /var/cache/dms-greeter/settings.json ]] || install -o greeter -g greeter -m 660 "$REPO/arch/dms/settings.json" /var/cache/dms-greeter/settings.json
+    [[ -f /var/cache/dms-greeter/session.json ]] || install -o greeter -g greeter -m 660 "$REPO/arch/dms/session.json" /var/cache/dms-greeter/session.json
+  fi
 elif command -v tuigreet >/dev/null 2>&1 && [[ ! -f /etc/greetd/config.toml ]]; then
   cat > /etc/greetd/config.toml <<'GREETD'
 [terminal]
@@ -100,6 +105,18 @@ vt = 1
 command = "tuigreet --time --remember --cmd niri-session"
 user = "greeter"
 GREETD
+fi
+
+# Interactive terminal MOTD (fastfetch + Starling shortcuts; toggle with `starling tools toggle-user-motd`)
+if [[ -f /etc/bash.bashrc ]] && ! grep -q 'starling-motd' /etc/bash.bashrc; then
+  cat >> /etc/bash.bashrc <<'MOTD'
+
+# Starling interactive terminal MOTD
+if [[ $- == *i* && -t 1 && -z ${STARLING_MOTD_SHOWN:-} ]] && command -v starling-motd >/dev/null 2>&1; then
+  export STARLING_MOTD_SHOWN=1
+  starling-motd
+fi
+MOTD
 fi
 
 # 8. Seed /etc/skel and any human user's missing Starling defaults (never clobber existing user configs)
@@ -163,6 +180,9 @@ seed_home /etc/skel ""
 while IFS=: read -r u _ uid gid _ h _; do
   if ((uid >= 1000 && uid < 60000)) && [[ -d $h ]]; then
     seed_home "$h" "$uid:$gid"
+    if getent group greeter >/dev/null 2>&1 && ! id -nG "$u" 2>/dev/null | grep -qw greeter; then
+      usermod -aG greeter "$u" 2>/dev/null || true
+    fi
   fi
 done < /etc/passwd
 

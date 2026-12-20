@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# starling-tpm — guided LUKS2 TPM2 auto-unlock setup via systemd-cryptenroll.
+# Keeps your recovery passphrase intact; binds to Secure Boot state (PCR 7) by default.
+set -euo pipefail
+
+mode=${1:-interactive}
+luks_dev=$(lsblk -pnlo NAME,FSTYPE | awk '$2=="crypto_LUKS" {print $1; exit}')
+if [[ -z $luks_dev ]]; then
+  echo "No LUKS2 encrypted partition found on this system." >&2
+  exit 1
+fi
+
+if [[ $mode == --status ]]; then
+  has_tpm=false
+  sudo -n cryptsetup luksDump "$luks_dev" 2>/dev/null | grep -q 'systemd-tpm2' && has_tpm=true
+  jq -cn --arg dev "$luks_dev" --argjson enrolled "$has_tpm" '{device:$dev, tpm2_enrolled:$enrolled}'
+  exit 0
+fi
+
+if [[ $mode == --wipe ]]; then
+  echo "==> Removing TPM2 auto-unlock slot from $luks_dev (your passphrase stays intact)..."
+  sudo systemd-cryptenroll --wipe-slot=tpm2 "$luks_dev"
+  echo "Done. You will be prompted for your LUKS passphrase on next boot."
+  exit 0
+fi
+
+cat <<BANNER
+========================================
+  Starling LUKS2 TPM2 Auto-Unlock
+========================================
+  Encrypted partition: $luks_dev
+BANNER
+
+if ! [[ -e /dev/tpmrm0 ]]; then
+  echo "No TPM2 device (/dev/tpmrm0) detected. Enable TPM 2.0 in UEFI/BIOS first." >&2
+  exit 1
+fi
+
+if command -v starling-secureboot >/dev/null 2>&1; then
+  sb=$(starling-secureboot --status 2>/dev/null | jq -r '.secure_boot // false' || echo false)
+  if [[ $sb != true ]]; then
+    echo
+    echo "NOTE: Secure Boot is currently OFF."
+    echo "PCR 7 binds TPM unlock to Secure Boot state — if you enable Secure Boot later,"
+    echo "just re-run 'starling tpm' afterward to re-enroll."
+  fi
+fi
+
+if ! pacman -Q tpm2-tss >/dev/null 2>&1; then
+  echo "==> Installing tpm2-tss..."
+  sudo pacman -S --needed --noconfirm tpm2-tss tpm2-tools
+fi
+
+echo
+echo "Choose PCR binding:"
+echo "  1) PCR 7 only (Secure Boot state — recommended, survives kernel/BIOS updates)"
+echo "  2) PCR 0 + 7 (UEFI firmware + Secure Boot — re-enroll after BIOS updates)"
+echo "  3) PCR 7 + PIN (TPM2 + short PIN at boot)"
+echo "  4) Remove TPM2 auto-unlock (--wipe)"
+read -rp "Choice [1]: " choice </dev/tty
+choice=${choice:-1}
+
+extra=()
+case $choice in
+  1) pcrs="7" ;;
+  2) pcrs="0+7" ;;
+  3) pcrs="7"; extra=(--tpm2-with-pin=yes) ;;
+  4) exec "$0" --wipe ;;
+  *) echo "Invalid choice." >&2; exit 1 ;;
+esac
+
+echo "==> Rebuilding initramfs so tpm2-tss is included..."
+if command -v limine-update >/dev/null 2>&1; then
+  sudo limine-update
+else
+  sudo mkinitcpio -P
+fi
+
+echo "==> Enrolling TPM2 (PCR $pcrs) on $luks_dev..."
+echo "Enter your existing LUKS recovery passphrase when prompted:"
+sudo systemd-cryptenroll --wipe-slot=tpm2 --tpm2-device=auto --tpm2-pcrs="$pcrs" "${extra[@]}" "$luks_dev"
+
+echo
+echo "TPM2 auto-unlock enrolled on $luks_dev!"
+echo "Your recovery passphrase still works as fallback if PCRs change (e.g. after a BIOS update)."
