@@ -1,0 +1,58 @@
+{
+  "currentThemeName": "custom",
+  "currentThemeCategory": "custom",
+  "customThemeFile": "/usr/share/starling/themes/starling/theme.json",
+  "fontFamily": "JetBrainsMono Nerd Font",
+  "monoFontFamily": "JetBrainsMono Nerd Font",
+  "centeringMode": "geometric",
+  "clockFormat": "12h",
+  "showAmPm": true,
+  "useFahrenheit": true,
+  "weatherEnabled": true,
+  "useAutoLocation": true,
+  "osdVolumeEnabled": false,
+  "barConfigs": [
+    {
+      "id": "default",
+      "name": "Main Bar",
+      "enabled": true,
+      "position": 0,
+      "noBackground": true,
+      "squareCorners": true,
+      "spacing": 0,
+      "innerPadding": 4,
+      "leftWidgets": [
+        { "id": "launcherButton", "enabled": true, "launcherLogoMode": "os" },
+        { "id": "workspaceSwitcher", "enabled": true },
+        { "id": "focusedWindow", "enabled": true, "focusedWindowShowIcon": true, "focusedWindowSize": 1, "focusedWindowShowAppName": true },
+        { "id": "music", "enabled": true, "mediaSize": 1, "mediaAdaptiveWidthEnabled": true, "audioScrollMode": "volume", "mediaStyle": "controls" }
+      ],
+      "centerWidgets": [
+        { "id": "starlingIndicators", "pluginId": "starlingIndicators", "enabled": true, "background": false },
+        { "id": "clock", "enabled": true, "clockCompactMode": false },
+        { "id": "weather", "enabled": true }
+      ],
+      "rightWidgets": [
+        { "id": "starling", "enabled": true },
+        { "id": "elsewhen", "pluginId": "elsewhen", "enabled": true },
+        { "id": "systemTray", "enabled": true, "trayPopupSingleLine": true, "trayAutoOverflow": true, "trayMaxVisibleItems": 0 },
+        "clipboard",
+        "notificationButton",
+        { "id": "battery", "enabled": true, "showBatteryPercent": true },
+        { "id": "controlCenterButton", "enabled": true, "showNetworkIcon": true, "showVpnIcon": true, "showBluetoothIcon": true, "showAudioIcon": true, "showScreenSharingIcon": true }
+      ]
+    }
+  ],
+  "dockConfigs": [
+    {
+      "id": "dock",
+      "enabled": true,
+      "smartAutoHide": true,
+      "launcherEnabled": true,
+      "launcherLogoMode": "os",
+      "spacing": 8,
+      "itemSpacing": 8,
+      "margin": 8
+    }
+  ]
+}

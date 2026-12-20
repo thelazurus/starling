@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# starling-ocr — select a screen region, OCR text with tesseract, copy to clipboard.
+set -euo pipefail
+region=$(slurp) || exit 0
+text=$(grim -g "$region" - | tesseract stdin stdout --psm 6 2>/dev/null)
+if [[ -n ${text//[[:space:]]/} ]]; then
+  printf '%s' "$text" | wl-copy
+  notify-send -a Starling -i document_scanner "Copied text from screen" "${text:0:120}" >/dev/null 2>&1 || true
+else
+  notify-send -a Starling -i document_scanner "No text found" "Try selecting a clearer region." >/dev/null 2>&1 || true
+fi

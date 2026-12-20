@@ -15,8 +15,10 @@ PluginComponent {
     property bool stRecording: false
     property int reminderCount: 0
 
-    // Inactive icons stay hidden until the cluster is hovered.
+    // Inactive icons stay hidden until the cluster (or its invisible handle next
+    // to the clock) is hovered.
     property bool revealInactive: false
+    property bool zoneHovered: false
 
     // Display order matches Omarchy's: recording, reminder, night, dnd, stay-awake.
     readonly property var indicators: [
@@ -29,6 +31,21 @@ PluginComponent {
 
     readonly property real slotBox: root.iconSize + 12
     readonly property real fullWidth: indicators.length * slotBox
+    // Compact invisible handle immediately adjacent to the clock when collapsed
+    // with no active toggles.
+    readonly property real handleSize: root.slotBox
+    // Small bridge across BasePill's trailing padding toward the clock edge.
+    readonly property real clockEdgeBridge: 6
+
+    // Count of persistent active indicators. Keeping the pill's layout footprint
+    // tied only to active icons keeps the centered clock completely stationary
+    // while inactive icons emerge right-to-left out from the clock edge.
+    readonly property int activeTotal:
+        (stRecording ? 1 : 0) +
+        (reminderCount > 0 ? 1 : 0) +
+        (stNight ? 1 : 0) +
+        (stDnd ? 1 : 0) +
+        (stAwake ? 1 : 0)
 
     function isActive(key) {
         switch (key) {
@@ -45,18 +62,6 @@ PluginComponent {
         return key === "rec" ? Theme.error : Theme.primary;
     }
 
-    function activeCount() {
-        var n = 0;
-        for (var i = 0; i < indicators.length; i++)
-            if (isActive(indicators[i].key)) n++;
-        return n;
-    }
-
-    // Width of the invisible hover target kept by the clock when the cluster is
-    // fully collapsed, so there is always somewhere to hover to open it — no
-    // visible handle, just like Omarchy.
-    readonly property real hoverMin: 0
-
     function run(cmd) {
         Quickshell.execDetached(cmd);
     }
@@ -68,16 +73,35 @@ PluginComponent {
 
     function handleClick(key) {
         switch (key) {
-        case "rec": toggleAndRefresh(["starling-capture-screenrecording"]); break;
-        case "night": toggleAndRefresh(["dms", "ipc", "call", "night", "toggle"]); break;
-        case "dnd": toggleAndRefresh(["dms", "ipc", "call", "notifications", "toggleDoNotDisturb"]); break;
-        case "awake": toggleAndRefresh(["dms", "ipc", "call", "inhibit", "toggle"]); break;
-        case "rem": root.triggerPopout(); break;
+        case "rec":
+            toggleAndRefresh(["starling-capture-screenrecording"]);
+            break;
+        case "night":
+            stNight = !stNight;
+            toggleAndRefresh(["dms", "ipc", "call", "night", "toggle"]);
+            break;
+        case "dnd":
+            stDnd = !stDnd;
+            toggleAndRefresh(["dms", "ipc", "call", "notifications", "toggleDoNotDisturb"]);
+            break;
+        case "awake":
+            stAwake = !stAwake;
+            toggleAndRefresh(["dms", "ipc", "call", "inhibit", "toggle"]);
+            break;
+        case "rem":
+            root.triggerPopout();
+            break;
         }
     }
 
-    function hold() { hideT.stop(); revealInactive = true; }
-    function release() { hideT.restart(); }
+    onZoneHoveredChanged: {
+        if (zoneHovered) {
+            hideT.stop();
+            revealInactive = true;
+        } else {
+            hideT.restart();
+        }
+    }
 
     function refreshState() {
         Proc.runCommand("starlingIndicators.state", ["starling-cluster-state"], function (out, code) {
@@ -94,14 +118,17 @@ PluginComponent {
     }
 
     // Plugin bar pills are wrapped in a BasePill whose background follows the
-    // bar-wide setting; there is no per-plugin flag, so turn the background off
-    // directly on our own pill children to render the cluster chromeless.
+    // bar-wide setting; turn off background and outer hand cursor directly on
+    // our pill so the invisible handle stays completely stealth until revealed.
     function applyChrome() {
         var kids = root.children;
         for (var i = 0; i < kids.length; i++) {
             var c = kids[i];
-            if (c && ("widgetBackground" in c))
+            if (c && ("widgetBackground" in c)) {
                 c.widgetBackground = false;
+                if ("enableCursor" in c)
+                    c.enableCursor = false;
+            }
         }
     }
 
@@ -110,34 +137,82 @@ PluginComponent {
     Timer { id: poll; interval: 2000; running: true; repeat: true; onTriggered: root.refreshState() }
     Timer { id: quickPoll; interval: 500; repeat: false; onTriggered: root.refreshState() }
     Timer { id: chromeT; interval: 300; running: true; repeat: false; onTriggered: root.applyChrome() }
-    // Hold the reveal a beat after the pointer leaves, so moving toward an icon
-    // (or a frame where the bar re-centres as it grows) never collapses it out
-    // from under the cursor before it can be clicked.
-    Timer { id: hideT; interval: 280; repeat: false; onTriggered: root.revealInactive = false }
+    // Brief grace delay after leaving the cluster before collapsing.
+    Timer {
+        id: hideT
+        interval: 200
+        repeat: false
+        onTriggered: {
+            if (!root.zoneHovered)
+                root.revealInactive = false;
+        }
+    }
 
     popoutWidth: 320
     popoutHeight: 300
 
-    // One icon. Width collapses to 0 when hidden so the cluster's footprint
-    // shrinks and the bar reclaims the space.
+    // One icon. Staggers out from right-to-left (clock side outward) on hover,
+    // and tucks back in left-to-right on leave.
     component IconSlot: Item {
         id: slot
         required property var modelData
+        required property int index
+
         readonly property bool act: root.isActive(modelData.key)
-        readonly property bool shown: act || root.revealInactive
-        width: shown ? root.slotBox : 0
-        height: root.slotBox
+        property bool revealed: root.revealInactive
+        readonly property bool shown: act || revealed
+
+        // Right-to-left stagger on open (index 4 -> 0); left-to-right on close (0 -> 4).
+        readonly property int openDelay: (root.indicators.length - 1 - index) * 26
+        readonly property int closeDelay: index * 20
+
+        Timer {
+            id: staggerT
+            repeat: false
+            onTriggered: slot.revealed = root.revealInactive
+        }
+
+        Connections {
+            target: root
+            function onRevealInactiveChanged() {
+                staggerT.stop();
+                var d = root.revealInactive ? slot.openDelay : slot.closeDelay;
+                if (d <= 0) {
+                    slot.revealed = root.revealInactive;
+                } else {
+                    staggerT.interval = d;
+                    staggerT.start();
+                }
+            }
+        }
+
+        width: root.isVertical ? root.slotBox : (shown ? root.slotBox : 0)
+        height: root.isVertical ? (shown ? root.slotBox : 0) : root.slotBox
         clip: true
-        Behavior on width { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
+
+        Behavior on width {
+            enabled: !root.isVertical
+            NumberAnimation { duration: 140; easing.type: Easing.OutCubic }
+        }
+        Behavior on height {
+            enabled: root.isVertical
+            NumberAnimation { duration: 140; easing.type: Easing.OutCubic }
+        }
 
         DIcon {
-            anchors.centerIn: parent
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.horizontalCenterOffset: (!root.isVertical && !slot.shown) ? 6 : 0
+            anchors.verticalCenterOffset: (root.isVertical && !slot.shown) ? 6 : 0
             name: slot.modelData.icon
             size: root.iconSize
             filled: slot.act
             color: slot.act ? root.activeColor(slot.modelData.key) : Theme.surfaceVariantText
-            opacity: slot.act ? 1 : (root.revealInactive ? 0.55 : 0)
-            Behavior on opacity { NumberAnimation { duration: 130 } }
+            opacity: slot.act ? 1 : (slot.shown ? 0.55 : 0)
+
+            Behavior on anchors.horizontalCenterOffset { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+            Behavior on anchors.verticalCenterOffset { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+            Behavior on opacity { NumberAnimation { duration: 120 } }
         }
 
         StyledText {
@@ -152,12 +227,11 @@ PluginComponent {
         }
 
         MouseArea {
+            id: slotMouse
             anchors.fill: parent
             enabled: slot.shown
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
-            onEntered: root.hold()
-            onExited: root.release()
             onClicked: root.handleClick(slot.modelData.key)
         }
     }
@@ -166,12 +240,13 @@ PluginComponent {
     horizontalBarPill: Component {
         Item {
             id: pill
-            implicitWidth: Math.max(hrow.width, root.hoverMin)
+            // Reserve space only for active icons so the clock never shifts on hover.
+            implicitWidth: root.activeTotal * root.slotBox
             implicitHeight: root.widgetThickness
             Behavior on implicitWidth { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
 
-            // Active icons anchor to the right (clock side); hidden ones reveal
-            // to the left, so the active block never jumps away from the clock.
+            // Anchored to the clock edge (right) so inactive icons emerge cleanly
+            // from right to left out of the clock.
             Row {
                 id: hrow
                 anchors.right: parent.right
@@ -180,17 +255,18 @@ PluginComponent {
                 Repeater { model: root.indicators; delegate: IconSlot {} }
             }
 
-            // Fixed, oversized catch zone: always the full expanded width plus a
-            // margin, so hovering near the cluster (even where hidden icons will
-            // appear) opens it, and it never shrinks under the pointer.
+            // Tight invisible hover zone: 1-slot handle next to the clock when
+            // collapsed, expanding to cover the revealed strip while open.
+            // Because pill.right never shifts on hover, this never oscillates.
             Item {
+                z: 1
                 anchors.right: parent.right
-                anchors.rightMargin: -root.slotBox
+                anchors.rightMargin: -root.clockEdgeBridge
                 anchors.verticalCenter: parent.verticalCenter
-                width: root.fullWidth + root.slotBox * 2
-                height: parent.height + 10
+                width: (root.revealInactive ? Math.max(hrow.width, root.fullWidth) : Math.max(hrow.width, root.handleSize)) + root.clockEdgeBridge
+                height: parent.height
                 HoverHandler {
-                    onHoveredChanged: hovered ? root.hold() : root.release()
+                    onHoveredChanged: root.zoneHovered = hovered
                 }
             }
         }
@@ -201,7 +277,7 @@ PluginComponent {
         Item {
             id: vpill
             implicitWidth: root.widgetThickness
-            implicitHeight: Math.max(vcol.height, root.hoverMin)
+            implicitHeight: root.activeTotal * root.slotBox
             Behavior on implicitHeight { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
 
             Column {
@@ -213,13 +289,14 @@ PluginComponent {
             }
 
             Item {
+                z: 1
                 anchors.bottom: parent.bottom
-                anchors.bottomMargin: -root.slotBox
+                anchors.bottomMargin: -root.clockEdgeBridge
                 anchors.horizontalCenter: parent.horizontalCenter
-                width: parent.width + 10
-                height: root.fullWidth + root.slotBox * 2
+                width: parent.width
+                height: (root.revealInactive ? Math.max(vcol.height, root.fullWidth) : Math.max(vcol.height, root.handleSize)) + root.clockEdgeBridge
                 HoverHandler {
-                    onHoveredChanged: hovered ? root.hold() : root.release()
+                    onHoveredChanged: root.zoneHovered = hovered
                 }
             }
         }

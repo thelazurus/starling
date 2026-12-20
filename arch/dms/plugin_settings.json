@@ -1,0 +1,6 @@
+{
+  "starling": { "enabled": true },
+  "starlingIndicators": { "enabled": true },
+  "starlingVolumeOsd": { "enabled": true },
+  "elsewhen": { "enabled": true }
+}

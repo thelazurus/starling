@@ -136,7 +136,7 @@ for p in out.rglob("*"):
     except UnicodeDecodeError: continue
     t = "\n".join(l for l in t.splitlines() if not re.match(r"\s*(#|//)", l))
     if re.search(r"\bomarchy", KEEP.sub("", t), re.I): left.append(str(p))
-    if "hyprctl" in t or re.search(r"\bpacman\b", t) and p.name != "starling-models": left.append(f"{p} (Arch/Hyprland)")
+    if "hyprctl" in t: left.append(f"{p} (Hyprland)")
     for c in re.findall(r"(?<![\w./@-])starling-[a-z0-9]+(?:-[a-z0-9]+)*(?![\w.-]*[./:])", t):
         if c not in have | optional and re.search(rf"(?:^|[\s\"'(;|&$]){c}(?:[\s\"');]|$)", t, re.M): missing.setdefault(c, set()).add(p.name)
 for c, w in sorted(missing.items()): print(f"note: {c} mentioned in {', '.join(sorted(w))}")

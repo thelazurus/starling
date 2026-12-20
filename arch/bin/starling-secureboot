@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+# starling-secureboot — guided Secure Boot setup for Arch Starling via sbctl.
+# Safe to re-run; keeps Microsoft OEM keys (--microsoft) so firmware/option ROMs
+# and Windows dual-boot keep working.
+set -euo pipefail
+
+mode=${1:-interactive}
+if ! command -v sbctl >/dev/null 2>&1; then
+  echo "sbctl is not installed. Run: sudo pacman -S sbctl" >&2
+  exit 1
+fi
+
+status_json=$(sudo sbctl status --json 2>/dev/null || sbctl status --json 2>/dev/null || echo '{}')
+sb_enabled=$(jq -r '.secure_boot // false' <<<"$status_json")
+setup_mode=$(jq -r '.setup_mode // false' <<<"$status_json")
+installed=$(jq -r '.installed // false' <<<"$status_json")
+
+if [[ $mode == --status ]]; then
+  jq -cn --argjson sb "$sb_enabled" --argjson setup "$setup_mode" --argjson keys "$installed" \
+    '{secure_boot:$sb, setup_mode:$setup, keys_created:$keys}'
+  exit 0
+fi
+
+if [[ $sb_enabled == true ]]; then
+  echo "Secure Boot is already enabled on this machine."
+  sudo sbctl verify || true
+  exit 0
+fi
+
+cat <<'BANNER'
+========================================
+  Starling Secure Boot Setup (sbctl)
+========================================
+BANNER
+
+if [[ $setup_mode != true ]]; then
+  cat <<'STEPS'
+
+Your firmware is NOT in Secure Boot Setup Mode yet.
+To turn Secure Boot on with Starling's own keys:
+
+  1. Reboot into UEFI / BIOS Settings (below).
+  2. Open Security -> Secure Boot.
+  3. Choose "Reset to Setup Mode" or "Clear / Delete Secure Boot Keys"
+     (leave Secure Boot disabled until the next step).
+  4. Save & exit back into Starling, then run:  starling secureboot
+
+STEPS
+  read -rp "Reboot into UEFI Firmware Settings now? [y/N] " ans </dev/tty
+  if [[ $ans == [yY]* ]]; then
+    exec systemctl reboot --firmware-setup
+  fi
+  echo "Skipped for now. Run 'starling secureboot' anytime from a terminal or Menu -> Setup -> Secure Boot."
+  exit 0
+fi
+
+echo "UEFI Setup Mode detected! Ready to create keys, enroll them (keeping Microsoft keys), and sign your bootloader & kernels."
+echo
+read -rp "Continue with Secure Boot enrollment? [Y/n] " ans </dev/tty
+[[ -z $ans || $ans == [yY]* ]] || { echo "Cancelled."; exit 0; }
+
+if [[ $installed != true ]]; then
+  echo "==> Creating Secure Boot keys..."
+  sudo sbctl create-keys
+fi
+
+echo "==> Enrolling keys (with --microsoft to keep hardware/OEM compatibility)..."
+sudo sbctl enroll-keys --microsoft
+
+echo "==> Signing Limine and kernels/UKIs..."
+for f in /boot/EFI/BOOT/BOOTX64.EFI /boot/EFI/limine/BOOTX64.EFI /boot/EFI/limine/limine_x64.efi /boot/vmlinuz-linux /boot/vmlinuz-linux-*; do
+  [[ -f $f ]] && sudo sbctl sign -s "$f" || true
+done
+if [[ -d /boot/EFI/Linux ]]; then
+  for f in /boot/EFI/Linux/*.efi; do
+    [[ -f $f ]] && sudo sbctl sign -s "$f" || true
+  done
+fi
+command -v limine-enroll-config >/dev/null 2>&1 && sudo limine-enroll-config || true
+
+echo "==> Verifying signatures..."
+sudo sbctl verify || true
+
+echo
+echo "Keys enrolled and boot files signed! Future kernel/Limine updates sign themselves automatically."
+echo "Final step: reboot into UEFI Settings and turn Secure Boot ON."
+read -rp "Reboot into UEFI Firmware Settings now? [Y/n] " ans </dev/tty
+if [[ -z $ans || $ans == [yY]* ]]; then
+  exec systemctl reboot --firmware-setup
+fi

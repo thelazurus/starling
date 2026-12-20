@@ -1,0 +1,180 @@
+#!/usr/bin/env bash
+# arch/sync.sh — idempotent Starling overlay + config sync for Arch Linux.
+# Used both during initial install (arch/install.sh) and on `starling update`.
+set -euo pipefail
+
+if [[ $(id -u) -ne 0 ]]; then
+  echo "Run as root (sudo $0)" >&2
+  exit 1
+fi
+
+REPO=$(realpath "$(dirname "$0")/..")
+SHARE=/usr/share/starling
+
+echo "==> Syncing Starling CLIs, plugins, themes, and assets from $REPO"
+
+# 1. CLIs & libexec helpers
+install -d /usr/bin /usr/libexec
+for f in "$REPO"/system/usr/bin/* "$REPO"/arch/bin/*; do
+  [[ -f $f ]] && install -m755 "$f" "/usr/bin/$(basename "$f")"
+done
+for f in "$REPO"/system/usr/libexec/*; do
+  [[ -f $f ]] && install -m755 "$f" "/usr/libexec/$(basename "$f")"
+done
+
+# 2. DMS plugins (/etc/xdg/quickshell/dms-plugins/)
+install -d /etc/xdg/quickshell/dms-plugins
+cp -a "$REPO"/system/etc/xdg/quickshell/dms-plugins/. /etc/xdg/quickshell/dms-plugins/
+for p in /etc/xdg/quickshell/dms-plugins/*/plugin.json; do
+  jq -e . "$p" >/dev/null
+done
+
+# 3. Shared Starling assets, niri configs, menu, skills, licenses, icons
+install -d "$SHARE/palettes" "$SHARE/niri" "$SHARE/skills" "$SHARE/licenses" "$SHARE/keys"
+cp -a "$REPO"/system/usr/share/starling/. "$SHARE/"
+cp -a "$REPO"/themes/. "$SHARE/palettes/"
+install -m644 "$REPO/arch/niri/base.kdl" "$SHARE/niri/base.kdl"
+install -m644 "$REPO/build/themes.py" "$SHARE/themes.py"
+python3 "$SHARE/themes.py" "$SHARE/palettes" "$SHARE/themes"
+
+if [[ -d "$REPO/system/usr/share/icons" ]]; then
+  cp -a "$REPO/system/usr/share/icons/." /usr/share/icons/
+fi
+if [[ -f "$REPO/build/boot/logo.svg" ]]; then
+  install -Dm644 "$REPO/build/boot/logo.svg" /usr/share/icons/hicolor/scalable/apps/starling.svg
+  install -Dm644 "$REPO/build/boot/logo.svg" /usr/share/pixmaps/starling.svg
+fi
+
+# 4. Port Omarchy agents panel, Elsewhen world clock, local models, and icons
+python3 "$REPO/build/agents/port.py" "$REPO/vendor/omarchy" "$REPO/build/agents" "$SHARE/agents"
+install -d /usr/share/icons/hicolor/256x256/apps
+install -m644 -t /usr/share/icons/hicolor/256x256/apps "$SHARE"/agents/icons/*.png
+rm -rf "$SHARE/agents/icons"
+gtk-update-icon-cache -f /usr/share/icons/hicolor >/dev/null 2>&1 || true
+
+# 5. System configs: /etc/niri/local.kdl (don't overwrite user edits), profile.d, fontconfig, systemd user units
+install -d /etc/niri /etc/profile.d /etc/fonts/conf.d /usr/lib/systemd/user
+[[ -e /etc/niri/local.kdl ]] || install -m644 "$REPO/system/etc/niri/local.kdl" /etc/niri/local.kdl
+install -m644 "$REPO/system/etc/profile.d/starling-agents.sh" /etc/profile.d/starling-agents.sh
+if [[ -f "$REPO/system/usr/share/fontconfig/conf.avail/45-starling.conf" ]]; then
+  install -Dm644 "$REPO/system/usr/share/fontconfig/conf.avail/45-starling.conf" /usr/share/fontconfig/conf.avail/45-starling.conf
+  ln -sf /usr/share/fontconfig/conf.avail/45-starling.conf /etc/fonts/conf.d/45-starling.conf
+  fc-cache -s >/dev/null 2>&1 || true
+fi
+
+for u in starling-voxtype.service starling-crash-watch.service starling-skills.service starling-first-run.service; do
+  [[ -f "$REPO/system/usr/lib/systemd/user/$u" ]] && install -m644 "$REPO/system/usr/lib/systemd/user/$u" "/usr/lib/systemd/user/$u"
+done
+systemctl --global enable starling-voxtype.service starling-crash-watch.service starling-skills.service starling-first-run.service 2>/dev/null || true
+
+# 6. Plymouth Starling theme (BGRT maker logo + spinner + Starling watermark)
+if [[ -d /usr/share/plymouth/themes/bgrt && -d /usr/share/plymouth/themes/spinner ]]; then
+  t=/usr/share/plymouth/themes
+  mkdir -p "$t/starling"
+  cp -a "$t"/spinner/*.png "$t/starling/"
+  install -m644 "$REPO/build/boot/watermark.png" "$t/starling/watermark.png"
+  sed -e '/^Name\[/d' -e 's/^Name=.*/Name=Starling/' \
+      -e "s/^Description=.*/Description=The maker's logo, a spinner and Starling/" \
+      -e "s#^ImageDir=.*#ImageDir=$t/starling#" "$t/bgrt/bgrt.plymouth" > "$t/starling/starling.plymouth"
+  plymouth-set-default-theme starling 2>/dev/null || true
+fi
+
+# 7. greetd (Dux greeter if installed, else tuigreet fallback)
+install -d /etc/greetd
+if command -v dms-greeter >/dev/null 2>&1; then
+  cat > /etc/greetd/config.toml <<'GREETD'
+[terminal]
+vt = 1
+
+[default_session]
+command = "/usr/bin/dms-greeter --command niri"
+user = "greeter"
+GREETD
+elif command -v tuigreet >/dev/null 2>&1 && [[ ! -f /etc/greetd/config.toml ]]; then
+  cat > /etc/greetd/config.toml <<'GREETD'
+[terminal]
+vt = 1
+
+[default_session]
+command = "tuigreet --time --remember --cmd niri-session"
+user = "greeter"
+GREETD
+fi
+
+# 8. Seed /etc/skel and any human user's missing Starling defaults (never clobber existing user configs)
+dms_mm=$(pacman -Q dux-shell 2>/dev/null | awk '{print $2}' | grep -oE '^[0-9]+\.[0-9]+' || echo "2.2")
+
+seed_home() {
+  local home=$1 owner=$2
+  install -d "$home/.config/niri/dms" "$home/.config/foot" "$home/.config/starling" "$home/.config/dms" "$home/.local/state/dms"
+  if [[ ! -f "$home/.config/niri/config.kdl" ]]; then
+    cat > "$home/.config/niri/config.kdl" <<'NIRI'
+// Starling niri entrypoint — put your own tweaks in ~/.config/niri/local.kdl
+include "/usr/share/starling/niri/base.kdl"
+include optional=true "dms/colors.kdl"
+include optional=true "local.kdl"
+NIRI
+  fi
+  if [[ ! -f "$home/.config/foot/foot.ini" ]]; then
+    cat > "$home/.config/foot/foot.ini" <<FOOT
+term=xterm-256color
+title=foot
+locked-title=yes
+app-id=foot
+
+font=JetBrainsMono Nerd Font:size=11
+font-bold=JetBrainsMono Nerd Font:size=11
+font-italic=JetBrainsMono Nerd Font:size=11
+font-bold-italic=JetBrainsMono Nerd Font:size=11
+
+[cursor]
+style=block
+
+[main]
+include=$home/.config/foot/dank-colors.ini
+include=$home/.config/starling/foot-colors.ini
+
+[colors-dark]
+alpha=0.85
+FOOT
+  fi
+  [[ -f "$home/.config/starling/foot-colors.ini" ]] || install -m644 "$SHARE/themes/starling/foot.ini" "$home/.config/starling/foot-colors.ini"
+  [[ -f "$home/.config/starling/theme" ]] || printf 'starling\n' > "$home/.config/starling/theme"
+  [[ -f "$home/.config/dms/settings.json" ]] || install -m644 "$REPO/arch/dms/settings.json" "$home/.config/dms/settings.json"
+  [[ -f "$home/.config/dms/plugin_settings.json" ]] || install -m644 "$REPO/arch/dms/plugin_settings.json" "$home/.config/dms/plugin_settings.json"
+  [[ -f "$home/.config/dms/.changelog-$dms_mm" ]] || printf '%s\n' "$dms_mm" > "$home/.config/dms/.changelog-$dms_mm"
+  [[ -f "$home/.config/dms/.firstlaunch" ]] || printf '1\n' > "$home/.config/dms/.firstlaunch"
+  [[ -f "$home/.local/state/dms/session.json" ]] || install -m644 "$REPO/arch/dms/session.json" "$home/.local/state/dms/session.json"
+  if [[ -n $owner ]]; then
+    chown -R "$owner" "$home/.config" "$home/.local"
+  fi
+}
+
+seed_home /etc/skel ""
+while IFS=: read -r u _ uid gid _ h _; do
+  if ((uid >= 1000 && uid < 60000)) && [[ -d $h ]]; then
+    seed_home "$h" "$uid:$gid"
+  fi
+done < /etc/passwd
+
+# 9. Branding (/etc/os-release + /etc/issue)
+ver=$(git -C "$REPO" rev-parse --short HEAD 2>/dev/null || echo "arch")
+cat > /etc/os-release <<OSR
+NAME="Starling"
+PRETTY_NAME="Starling (Arch)"
+ID="starling"
+ID_LIKE="arch"
+BUILD_ID="rolling"
+IMAGE_VERSION="arch-$ver"
+ANSI_COLOR="38;2;47;181;160"
+HOME_URL="https://github.com/thelazurus/starling"
+LOGO="starling"
+OSR
+printf '\\e[38;2;47;181;160;1m★ Starling\\e[0m  kernel \\r on \\m (\\l)\n\n' > /etc/issue
+
+# 10. Validate configs
+jq -e 'def ok: (.label|type=="string") and ((.items|type=="array") or .apps or .cmd or .term) and ((.items//[])|all(ok)); all(ok)' "$SHARE/menu.json" >/dev/null
+command -v niri >/dev/null 2>&1 && niri validate -c "$SHARE/niri/base.kdl" >/dev/null
+command -v niri >/dev/null 2>&1 && niri validate -c "$SHARE/niri/agent-desktop.kdl" >/dev/null
+
+echo "==> Starling sync complete (arch-$ver)."

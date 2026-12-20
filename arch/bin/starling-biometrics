@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+# starling-biometrics — configure fingerprint (fprintd) and optional IR face unlock (howdy)
+# on Arch Starling, with backups of every PAM file touched.
+set -euo pipefail
+
+ask() { local r; read -rp "$1 [y/N] " r </dev/tty; [[ $r == [yY]* ]]; }
+backup_pam() {
+  local f=$1 d; d=$(date +%Y%m%d-%H%M%S)
+  [[ -f $f && ! -f "$f.bak-$d" ]] && sudo cp -a "$f" "$f.bak-$d"
+}
+add_pam_line() {
+  local f=$1 line=$2
+  [[ -f $f ]] || return 0
+  grep -Fqx "$line" "$f" && return 0
+  backup_pam "$f"
+  sudo awk -v ins="$line" '
+    !done && /^auth[[:space:]]/ { print ins; done=1 }
+    { print }
+  ' "$f" | sudo tee "$f.tmp" >/dev/null
+  sudo mv "$f.tmp" "$f"
+}
+
+cat <<'BANNER'
+========================================
+  Starling Biometrics Setup
+========================================
+BANNER
+
+echo "1) Fingerprint (fprintd)"
+echo "2) IR Face Unlock (howdy from AUR)"
+echo "3) Both"
+echo "4) Check status"
+read -rp "Choose [1-4]: " choice </dev/tty
+
+case $choice in
+  4)
+    echo "=== Fingerprint ==="
+    fprintd-list "$USER" 2>&1 || true
+    echo "=== Howdy ==="
+    command -v howdy >/dev/null 2>&1 && sudo howdy list 2>&1 || echo "howdy not installed"
+    exit 0 ;;
+esac
+
+if [[ $choice == 1 || $choice == 3 ]]; then
+  sudo systemctl enable --now fprintd.service
+  echo "==> Enrolling your right index finger (press Ctrl+C to skip)..."
+  fprintd-enroll "$USER" || true
+  if ask "Enable fingerprint auth in sudo, polkit, greetd, and dms lock screen?"; then
+    for p in /etc/pam.d/sudo /etc/pam.d/polkit-1 /etc/pam.d/greetd /etc/pam.d/dms /etc/pam.d/system-local-login; do
+      add_pam_line "$p" "auth       sufficient   pam_fprintd.so"
+    done
+    echo "Fingerprint enabled in PAM (backups saved as *.bak-*)."
+  fi
+fi
+
+if [[ $choice == 2 || $choice == 3 ]]; then
+  if ! command -v howdy >/dev/null 2>&1; then
+    if command -v yay >/dev/null 2>&1; then
+      echo "==> Installing howdy from AUR..."
+      yay -S --needed howdy
+    else
+      echo "yay is not installed; install howdy from AUR first." >&2
+      exit 1
+    fi
+  fi
+  echo "==> Detected video devices:"
+  ls -la /dev/video* 2>/dev/null || true
+  echo "Hint: IR cameras are usually /dev/video2 (check with 'sudo howdy test')."
+  if ask "Open howdy config to set device_path now?"; then
+    sudo howdy config
+  fi
+  if ask "Enroll your face now (sudo howdy add)?"; then
+    sudo howdy add
+  fi
+  if ask "Enable howdy face auth in sudo, polkit, greetd, and dms lock screen?"; then
+    for p in /etc/pam.d/sudo /etc/pam.d/polkit-1 /etc/pam.d/greetd /etc/pam.d/dms /etc/pam.d/system-local-login; do
+      add_pam_line "$p" "auth       sufficient   pam_howdy.so"
+    done
+    echo "Howdy enabled in PAM (backups saved as *.bak-*)."
+  fi
+fi
+
+echo "Done! Test in a new terminal with 'sudo -k && sudo true' before closing this one."

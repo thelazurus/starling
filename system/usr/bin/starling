@@ -14,13 +14,13 @@ have() { command -v "$1" >/dev/null 2>&1; }
 pick() { dms dmenu --no-custom -p "$1"; }
 
 # --- browser ----------------------------------------------------------------
-# label|command that installs it|desktop file
-browsers='Firefox|org.mozilla.firefox|org.mozilla.firefox.desktop
-Brave Origin|origin|brave-origin.desktop
-Brave|com.brave.Browser|com.brave.Browser.desktop
-Zen|app.zen_browser.zen|app.zen_browser.zen.desktop
-Chromium|org.chromium.Chromium|org.chromium.Chromium.desktop
-Google Chrome|com.google.Chrome|com.google.Chrome.desktop'
+# label|installer spec|desktop file
+browsers='Firefox|pacman:firefox|firefox.desktop
+Brave Origin|aur:brave-origin-bin|brave-origin.desktop
+Brave|aur:brave-bin|brave-browser.desktop
+Zen|aur:zen-browser-bin|zen.desktop
+Chromium|pacman:chromium|chromium.desktop
+Google Chrome|aur:google-chrome|google-chrome.desktop'
 browser() {
   local pick label src file cur
   cur=$(xdg-settings get default-web-browser 2>/dev/null) || cur=""
@@ -31,11 +31,21 @@ browser() {
       until dms ipc call theme getMode >/dev/null 2>&1; do ((SECONDS < end)) || exit 1; sleep 0.5; done
       pick=$(cut -d'|' -f1 <<<"$browsers" | sed 's/^Firefox$/Firefox (already included)/' | dms dmenu --no-custom -p "Your browser" --mesg "Which browser would you like? You can change it later in the menu, under Install.") || pick=""
       : > "$conf/browser-asked"
-      [[ $pick && $pick != Firefox* ]] || return 0 ;;
+      if [[ $pick && $pick != Firefox* ]]; then
+        /usr/libexec/starling-run starling-launch-floating-terminal-with-presentation "starling browser set $pick"
+      fi
+      # Offer guided Secure Boot setup on first boot if disabled
+      if command -v starling-secureboot >/dev/null 2>&1 && [[ $(starling-secureboot --status 2>/dev/null | jq -r '.secure_boot // false') != true ]]; then
+        sb=$(printf 'Set up Secure Boot now\nSkip for now\n' | dms dmenu --no-custom -p "Secure Boot" --mesg "Secure Boot is off. Set it up with Starling's guided sbctl wizard? (You can run 'starling secureboot' anytime.)") || sb=""
+        [[ $sb == Set* ]] && exec /usr/libexec/starling-run starling-launch-floating-terminal-with-presentation "starling secureboot"
+      fi
+      return 0 ;;
     pick) pick=$(cut -d'|' -f1 <<<"$browsers" | pick "Browser") || return 0; [[ $pick ]] || return 0 ;;
     set) shift; pick="$*"; IFS='|' read -r label src file < <(grep -i "^$pick|" <<<"$browsers") || die "Pick one of: $(cut -d'|' -f1 <<<"$browsers" | paste -sd, | sed 's/,/, /g')"
-      if [[ $src == origin ]]; then /usr/libexec/starling-brave-origin install
-      elif ! flatpak info "$src" >/dev/null 2>&1; then flatpak install -y --system flathub "$src"; fi
+      case $src in
+        pacman:*) sudo pacman -S --needed --noconfirm "${src#pacman:}" ;;
+        aur:*) yay -S --needed --noconfirm "${src#aur:}" ;;
+      esac
       xdg-settings set default-web-browser "$file"; dms ipc call starling browser "${file%.desktop}" >/dev/null 2>&1 || true
       echo "$label is your browser now."; return ;;
     *) exec xdg-open "$1" ;;
@@ -165,6 +175,31 @@ webapp_add() {
   echo "$name is in the menu now."
 }
 
+update_arch() {
+  local repo=/usr/share/starling/repo
+  if [[ -d $repo/.git ]]; then
+    echo "==> Updating Starling repo ($repo)..."
+    sudo git -C "$repo" pull --ff-only
+    sudo "$repo/arch/sync.sh"
+  fi
+  echo "==> Updating Arch packages (Snapper snapshot taken automatically)..."
+  sudo pacman -Syu
+  if command -v yay >/dev/null 2>&1; then
+    echo "==> Updating AUR packages..."
+    yay -Sua
+  fi
+  command -v limine-snapper-sync >/dev/null 2>&1 && sudo limine-snapper-sync || true
+  echo "Starling is up to date."
+}
+
+rollback_arch() {
+  echo "Recent Btrfs Snapper snapshots:"
+  sudo snapper list | tail -n 20
+  echo
+  echo "To boot straight into any snapshot, restart and pick it under 'Snapshots' in the Limine boot menu."
+  echo "Or restore one now with:  sudo snapper rollback <number> && systemctl reboot"
+}
+
 c=${1:-help}; shift || true
 case $c in
   agent) agent "$@" ;;
@@ -176,6 +211,9 @@ case $c in
   clock) exec dms ipc call starling.elsewhen toggle ;;
   reminder) exec starling-reminder "$@" ;;
   record) exec starling-capture-screenrecording "$@" ;;
+  ocr) exec starling-ocr "$@" ;;
+  secureboot) exec starling-secureboot "$@" ;;
+  biometrics) exec starling-biometrics "$@" ;;
   browser) browser "$@" ;;
   crash) crash "$@" ;;
   desktop) exec /usr/libexec/starling-desktop "$@" ;;
@@ -187,10 +225,9 @@ case $c in
   skills) skills ;;
   theme) theme "$@" ;;
   webapp) if [[ ${1:-} == add ]]; then webapp_add; else webapp "${1:-}"; fi ;;
-  update) exec pkexec bootc upgrade ;;
-  rollback) exec pkexec bootc rollback ;;
-  tools) exec starling-tools "$@" ;;
-  version) . /usr/lib/os-release; echo "$PRETTY_NAME ${IMAGE_VERSION:-} (Fedora $VERSION_ID)" ;;
+  update) update_arch ;;
+  rollback) rollback_arch ;;
+  version) . /etc/os-release; echo "$PRETTY_NAME ${IMAGE_VERSION:-} (kernel $(uname -r))" ;;
   *) cat <<'H'
 starling theme [name|list|auto|build file.toml]   change the look
 starling agent [question]                         open your agent
@@ -201,12 +238,14 @@ starling instructions                             one set of rules for every age
 starling install claude|codex|agy|opencode|pi|... get an agent
 starling account list|add|use|remove ...          agent subscriptions, more than one each if you like
 starling models list|use|stop ...                 open models on this computer, for your agents
-starling menu | panel | default <agent>           the menu, the agents panel, your usual agent
+starling menu | panel | clock | default <agent>   the menu, agents panel, world clock, default agent
+starling reminder | record | ocr                  reminders, screen recording, screen text OCR
+starling secureboot | biometrics                  guided Secure Boot (sbctl) and fingerprint/face setup
 starling desktop ...                              a separate desktop for agents (see: starling desktop)
 starling drop console|roundtable                  drop-down windows
 starling browser | browser pick                    open your browser, or choose a different one
 starling webapp <url> | add                       open a site as an app, or add one to the menu
-starling update | rollback | version | tools
+starling update | rollback | version
 H
   ;;
 esac

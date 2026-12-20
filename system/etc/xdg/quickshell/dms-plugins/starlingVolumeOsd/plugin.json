@@ -1,0 +1,13 @@
+{
+    "id": "starlingVolumeOsd",
+    "name": "Starling Volume OSD",
+    "description": "Volume OSD with always-on percentage readout and theme-aware overdrive highlighting (warning at 101-125%, error above 125%).",
+    "version": "1.0.0",
+    "author": "Starling",
+    "type": "daemon",
+    "capabilities": ["daemon"],
+    "component": "./VolumeOsdDaemon.qml",
+    "icon": "volume_up",
+    "requires_dms": ">=2.2.0",
+    "permissions": ["settings_read"]
+}

@@ -29,7 +29,7 @@
     {"icon":"fullscreen","label":"Screenshot of the screen","cmd":"dms screenshot full"},
     {"icon":"select_window","label":"Screenshot of a window","cmd":"dms screenshot window"},
     {"icon":"screen_record","label":"Screen recording","keys":"record video capture","cmd":"starling-capture-screenrecording"},
-    {"icon":"document_scanner","label":"Copy text from the screen","keys":"ocr","cmd":"zocr screenshot"},
+    {"icon":"document_scanner","label":"Copy text from the screen","keys":"ocr","cmd":"starling-ocr"},
     {"icon":"colorize","label":"Pick a color","keys":"colour","cmd":"dms ipc call color-picker toggle"}
   ]},
   {"id":"toggle","icon":"toggle_on","label":"Toggle","items":[
@@ -52,13 +52,15 @@
     {"icon":"star","label":"Default apps","cmd":"dms ipc call settings openWith default_apps"},
     {"icon":"battery_full","label":"Power and sleep","cmd":"dms ipc call settings openWith power_sleep"},
     {"icon":"extension","label":"Plugins","cmd":"dms ipc call settings openWith plugins"},
+    {"icon":"fingerprint","label":"Biometrics (fingerprint & face)","keys":"fprintd howdy unlock","term":"starling biometrics"},
+    {"icon":"verified_user","label":"Secure Boot (sbctl)","keys":"uefi keys sign","term":"starling secureboot"},
     {"icon":"tune","label":"My hotkeys file","keys":"niri config","cmd":"mkdir -p ~/.config/niri && touch ~/.config/niri/local.kdl && xdg-open ~/.config/niri/local.kdl"}
   ]},
   {"id":"install","icon":"download","label":"Install","items":[
     {"icon":"storefront","label":"Apps from the store","keys":"bazaar flatpak","cmd":"flatpak run io.github.kolunmi.Bazaar"},
     {"icon":"public","label":"Browser","keys":"firefox brave origin zen chromium chrome default","cmd":"starling browser pick"},
-    {"icon":"description","label":"Office (LibreOffice)","keys":"word excel documents spreadsheet","term":"flatpak install -y --system flathub org.libreoffice.LibreOffice"},
-    {"icon":"mail","label":"Email (Thunderbird)","keys":"mail","term":"flatpak install -y --system flathub org.mozilla.Thunderbird"},
+    {"icon":"description","label":"Office (LibreOffice)","keys":"word excel documents spreadsheet","term":"sudo pacman -S --needed libreoffice-fresh"},
+    {"icon":"mail","label":"Email (Thunderbird)","keys":"mail","term":"sudo pacman -S --needed thunderbird"},
     {"icon":"language","label":"Web app","keys":"site pwa","term":"starling webapp add"},
     {"id":"install-agent","icon":"smart_toy","label":"Agent","items":[
       {"icon":"smart_toy","label":"Claude Code","term":"starling install claude"},

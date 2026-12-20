@@ -1,0 +1,7 @@
+# Starling Arch Linux AUR packages (prebuilt binaries or lightweight hooks)
+yay-bin
+dux-greeter-bin
+dux-search-bin
+limine-mkinitcpio-hook
+limine-snapper-sync
+voxtype-bin

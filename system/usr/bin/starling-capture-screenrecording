@@ -46,9 +46,13 @@ stop_rec() {
 }
 
 start_rec() {
-  local f pid i
-  if ! flatpak info "$APP" >/dev/null 2>&1; then
-    notify -u critical "Screen recording" "GPU Screen Recorder is not installed yet. Run: flatpak install --system flathub $APP"
+  local f pid i cmd=()
+  if command -v gpu-screen-recorder >/dev/null 2>&1; then
+    cmd=(gpu-screen-recorder)
+  elif flatpak info "$APP" >/dev/null 2>&1; then
+    cmd=(flatpak run --filesystem=xdg-videos --command=gpu-screen-recorder "$APP")
+  else
+    notify -u critical "Screen recording" "gpu-screen-recorder is not installed. Run: sudo pacman -S gpu-screen-recorder"
     exit 1
   fi
   if ! mkdir -p "$VIDDIR" 2>/dev/null; then
@@ -56,7 +60,7 @@ start_rec() {
   fi
   f="$VIDDIR/screenrecording-$(date +%Y-%m-%d_%H-%M-%S).mp4"
   echo "$f" >"$FILEF"
-  nohup flatpak run --filesystem=xdg-videos --command=gpu-screen-recorder "$APP" -w portal -f 60 -a default_output -o "$f" \
+  nohup "${cmd[@]}" -w portal -f 60 -a default_output -o "$f" \
     >/dev/null 2>&1 &
   pid=$!
   echo "$pid" >"$PIDF"
