@@ -1,0 +1,11 @@
+{
+  "id": "starlingSpacer",
+  "name": "Starling Spacer",
+  "version": "1.0.0",
+  "description": "Invisible zero-width bar widget used to balance center-section widget count so the clock pins to true center.",
+  "author": "Starling",
+  "type": "widget",
+  "capabilities": ["dankbar-widget"],
+  "component": "./Spacer.qml",
+  "permissions": []
+}

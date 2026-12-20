@@ -1,0 +1,112 @@
+#!/bin/bash
+# starling-reminder — lightweight desktop reminders via systemd --user timers.
+# Replaces omarchy-reminder for Starling (niri + Dux Shell).
+#
+#   starling-reminder <minutes> [message]   schedule a reminder
+#   starling-reminder show [-j|--json]       show pending reminders
+#   starling-reminder clear                  cancel all pending reminders
+#
+# Fires a desktop notification (notify-send) after the given minutes.
+
+set -uo pipefail
+
+REMDIR="${XDG_RUNTIME_DIR:-/tmp}/starling-reminders"
+ICON="alarm"
+
+notify() { notify-send -a "Starling" -i "$ICON" "$@" >/dev/null 2>&1 || true; }
+
+fmt() { # seconds -> "Xm Ys"
+  local s=${1:-0} m r
+  m=$((s / 60)); r=$((s % 60))
+  if ((m > 0 && r > 0)); then echo "${m}m ${r}s"
+  elif ((m > 0)); then echo "${m}m"
+  else echo "${r}s"; fi
+}
+
+# Emit "unit<TAB>epoch" for each pending starling reminder timer still in the future.
+active_timers() {
+  local now=${1:-$(date +%s)} unit next
+  systemctl --user list-timers --all --output=json 'starling-reminder-*.timer' 2>/dev/null \
+    | jq -r '.[] | [.unit, (.next // 0)] | @tsv' 2>/dev/null \
+    | while IFS=$'\t' read -r unit next; do
+        [[ -z $unit || -z $next || $next == "null" ]] && continue
+        next=$((next / 1000000))
+        ((next <= now)) && continue
+        printf '%s\t%s\n' "$unit" "$next"
+      done
+}
+
+show_json() {
+  local now items count tip unit next rem mins msg label item
+  now=$(date +%s); items='[]'; count=0
+  local base
+  while IFS=$'\t' read -r unit next; do
+    count=$((count + 1)); rem=$((next - now)); base=${unit%.timer}
+    mins=${base#starling-reminder-}; mins=${mins%%m-*}; [[ $mins =~ ^[0-9]+$ ]] || mins=0
+    msg=""; [[ -f $REMDIR/$base.message ]] && msg=$(<"$REMDIR/$base.message")
+    label=$msg; [[ -z $label ]] && label="${mins} min reminder"
+    item=$(jq -cn --arg unit "$unit" --arg msg "$msg" --arg label "$label" \
+      --arg rem "$(fmt "$rem")" --arg at "$(date -d "@$next" +%-H:%M)" \
+      --argjson mins "$mins" --argjson remS "$rem" --argjson atE "$next" \
+      '{unit:$unit,minutes:$mins,message:$msg,label:$label,remaining:$rem,remainingSeconds:$remS,at:$atE,atTime:$at}')
+    items=$(jq -cn --argjson a "$items" --argjson i "$item" '$a + [$i]')
+  done < <(active_timers "$now")
+  tip="Set a reminder"
+  if ((count == 1)); then tip="1 reminder pending"
+  elif ((count > 1)); then tip="$count reminders pending"; fi
+  jq -cn --argjson c "$count" --arg t "$tip" --argjson r "$items" \
+    '{count:$c,active:($c>0),tooltip:$t,reminders:$r}'
+}
+
+show_human() {
+  local now body unit next rem msg mins
+  now=$(date +%s); body=""
+  local base
+  while IFS=$'\t' read -r unit next; do
+    rem=$((next - now)); base=${unit%.timer}
+    msg=""; [[ -f $REMDIR/$base.message ]] && msg=$(<"$REMDIR/$base.message")
+    mins=${base#starling-reminder-}; mins=${mins%%m-*}
+    [[ -z $msg ]] && msg="${mins} min reminder"
+    body+="• ${msg} — in $(fmt "$rem") (at $(date -d "@$next" +%-H:%M))"$'\n'
+  done < <(active_timers "$now")
+  [[ -z $body ]] && body="No reminders pending"
+  notify "Reminders" "${body%$'\n'}"
+}
+
+clear_all() {
+  local u units
+  mapfile -t units < <(systemctl --user list-units --all --no-legend --plain --type=timer 'starling-reminder-*.timer' 2>/dev/null | awk '{print $1}')
+  for u in "${units[@]:-}"; do [[ -n $u ]] && systemctl --user stop "$u" 2>/dev/null || true; done
+  rm -f "$REMDIR"/starling-reminder-*.message 2>/dev/null || true
+  notify "Reminders cleared"
+}
+
+case ${1:-} in
+  show | list)
+    case ${2:-} in
+      -j | --json) show_json ;;
+      "") show_human ;;
+      *) echo "Usage: starling-reminder show [-j|--json]" >&2; exit 1 ;;
+    esac
+    exit 0 ;;
+  clear) clear_all; exit 0 ;;
+esac
+
+mins=${1:-}; shift || true; msg="$*"
+if [[ -z $mins || ! $mins =~ ^[0-9]+$ ]] || ((mins == 0)); then
+  echo "Usage: starling-reminder <minutes> [message] | show [-j|--json] | clear" >&2
+  exit 1
+fi
+
+set_at=$(date +%s)
+unit="starling-reminder-${mins}m-${set_at}"
+mkdir -p "$REMDIR"
+msgfile="$REMDIR/$unit.message"
+[[ -n $msg ]] && printf '%s' "$msg" >"$msgfile"
+fire_msg=${msg:-"${mins} minutes are up"}
+
+systemd-run --user --quiet --collect --on-active="${mins}m" --unit="$unit" \
+  bash -c 'notify-send -a Starling -i alarm -u normal "Reminder" "$1"; rm -f "$2"' bash "$fire_msg" "$msgfile"
+
+at=$(date -d "+${mins} minutes" +%-H:%M)
+notify "Reminder set" "In ${mins} min (at ${at})${msg:+: $msg}"

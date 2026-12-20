@@ -1,0 +1,77 @@
+#!/bin/bash
+# starling-capture-screenrecording — start/stop a screen recording on Starling
+# (niri + Dux Shell), using the gpu-screen-recorder Flatpak with the ScreenCast
+# portal. Replaces omarchy-capture-screenrecording.
+#
+#   starling-capture-screenrecording            toggle (start if idle, stop if recording)
+#   starling-capture-screenrecording --status   exit 0 if recording, else 1
+#   starling-capture-screenrecording --stop-recording   stop if recording
+#
+# Recordings are saved to the user's Videos directory. On start, the portal
+# shows a picker to choose a screen/window/region.
+
+set -uo pipefail
+
+RT="${XDG_RUNTIME_DIR:-/tmp}"
+PIDF="$RT/starling-screenrec.pid"
+FILEF="$RT/starling-screenrec.file"
+APP="com.dec05eba.gpu_screen_recorder"
+
+VIDDIR="$HOME/Videos"
+[[ -f ~/.config/user-dirs.dirs ]] && . ~/.config/user-dirs.dirs 2>/dev/null
+VIDDIR="${XDG_VIDEOS_DIR:-$HOME/Videos}"
+
+notify() { notify-send -a "Starling" -i "screen_record" "$@" >/dev/null 2>&1 || true; }
+
+is_running() {
+  local pid
+  [[ -f $PIDF ]] || return 1
+  pid=$(cat "$PIDF" 2>/dev/null)
+  [[ $pid =~ ^[0-9]+$ ]] && kill -0 "$pid" 2>/dev/null
+}
+
+stop_rec() {
+  local pid f i
+  pid=$(cat "$PIDF" 2>/dev/null)
+  f=$(cat "$FILEF" 2>/dev/null)
+  if [[ $pid =~ ^[0-9]+$ ]]; then
+    kill -INT "$pid" 2>/dev/null   # SIGINT lets gpu-screen-recorder finalise the file
+    for i in $(seq 1 60); do kill -0 "$pid" 2>/dev/null || break; sleep 0.1; done
+    kill -0 "$pid" 2>/dev/null && kill -KILL "$pid" 2>/dev/null
+  fi
+  rm -f "$PIDF" "$FILEF"
+  if [[ -n ${f:-} && -f $f ]]; then
+    notify "Recording saved" "$(basename "$f")"
+  fi
+}
+
+start_rec() {
+  local f pid i
+  if ! mkdir -p "$VIDDIR" 2>/dev/null; then
+    notify -u critical "Screen recording" "Cannot access $VIDDIR"; exit 1
+  fi
+  f="$VIDDIR/screenrecording-$(date +%Y-%m-%d_%H-%M-%S).mp4"
+  echo "$f" >"$FILEF"
+  nohup flatpak run --command=gpu-screen-recorder "$APP" -w portal -f 60 -a default_output -o "$f" \
+    >/dev/null 2>&1 &
+  pid=$!
+  echo "$pid" >"$PIDF"
+  # Wait for the output file to appear (the portal picker may be open meanwhile).
+  for i in $(seq 1 150); do
+    if ! kill -0 "$pid" 2>/dev/null; then
+      rm -f "$PIDF" "$FILEF"
+      notify -u critical "Screen recording" "Failed to start (portal cancelled or unavailable)"
+      exit 1
+    fi
+    [[ -f $f ]] && break
+    sleep 0.2
+  done
+  notify "Recording started"
+}
+
+case ${1:-} in
+  --status) is_running && exit 0 || exit 1 ;;
+  --stop-recording) is_running && stop_rec; exit 0 ;;
+esac
+
+if is_running; then stop_rec; else start_rec; fi
