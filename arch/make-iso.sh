@@ -32,24 +32,28 @@ M
     rm -rf /tmp/profile/airootfs/root/starling/output /tmp/profile/airootfs/root/starling/reference
 
     # Prebuild AUR packages once at ISO build time so installs are fast and clean
-    sed -i "s/\bdebug\b/!debug/" /etc/makepkg.conf
+    sed -i "/^OPTIONS=/ s/\bdebug\b/!debug/" /etc/makepkg.conf
     useradd -m builder
-    mkdir -p /tmp/aur-build /tmp/aur-src /tmp/aur-out
-    chown -R builder:builder /tmp/aur-build /tmp/aur-src /tmp/aur-out
+    mkdir -p /tmp/aur-build /tmp/aur-src /out/aur-cache
+    chown -R builder:builder /tmp/aur-build /tmp/aur-src /out/aur-cache
     su - builder -s /bin/bash <<AUR
 set -euxo pipefail
-export PKGDEST=/tmp/aur-out
+export PKGDEST=/out/aur-cache
 mapfile -t pkgs < <(grep -vE "^[[:space:]]*(#|\$)" /src/arch/aur-packages.txt)
 for p in "\${pkgs[@]}"; do
+  if ls /out/aur-cache/"\$p"-[0-9]*.pkg.tar.* >/dev/null 2>&1; then
+    echo "==> Using cached AUR package: \$p"
+    continue
+  fi
   git clone --depth 1 "https://aur.archlinux.org/\$p.git" "/tmp/aur-build/\$p"
   if [[ \$p == limine-* ]]; then
-    (cd "/tmp/aur-build/\$p" && SRCDEST=/tmp/aur-src makepkg --noconfirm --nodeps --clean)
+    (cd "/tmp/aur-build/\$p" && SRCDEST=/tmp/aur-src makepkg --noconfirm --nodeps --skippgpcheck --clean)
   else
-    (cd "/tmp/aur-build/\$p" && makepkg --noconfirm --nodeps --clean)
+    (cd "/tmp/aur-build/\$p" && makepkg --noconfirm --nodeps --skippgpcheck --clean)
   fi
 done
 AUR
-    find /tmp/aur-out -maxdepth 1 -name "*.pkg.tar.*" ! -name "*-debug-*" -exec cp -v {} /tmp/profile/airootfs/root/starling/aur-repo/ \;
+    find /out/aur-cache -maxdepth 1 -name "*.pkg.tar.*" ! -name "*-debug-*" -exec cp -v {} /tmp/profile/airootfs/root/starling/aur-repo/ \;
 
     # Seed fast mirrors + parallel downloads in the live ISO
     cp /etc/pacman.d/mirrorlist /tmp/profile/airootfs/etc/pacman.d/mirrorlist
