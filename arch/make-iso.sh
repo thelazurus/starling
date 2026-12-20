@@ -32,19 +32,24 @@ M
     rm -rf /tmp/profile/airootfs/root/starling/output /tmp/profile/airootfs/root/starling/reference
 
     # Prebuild AUR packages once at ISO build time so installs are fast and clean
+    sed -i "s/\bdebug\b/!debug/" /etc/makepkg.conf
     useradd -m builder
     mkdir -p /tmp/aur-build /tmp/aur-src /tmp/aur-out
     chown -R builder:builder /tmp/aur-build /tmp/aur-src /tmp/aur-out
     su - builder -s /bin/bash <<AUR
 set -euxo pipefail
-export SRCDEST=/tmp/aur-src PKGDEST=/tmp/aur-out
+export PKGDEST=/tmp/aur-out
 mapfile -t pkgs < <(grep -vE "^[[:space:]]*(#|\$)" /src/arch/aur-packages.txt)
 for p in "\${pkgs[@]}"; do
   git clone --depth 1 "https://aur.archlinux.org/\$p.git" "/tmp/aur-build/\$p"
-  (cd "/tmp/aur-build/\$p" && makepkg --noconfirm --nodeps --clean)
+  if [[ \$p == limine-* ]]; then
+    (cd "/tmp/aur-build/\$p" && SRCDEST=/tmp/aur-src makepkg --noconfirm --nodeps --clean)
+  else
+    (cd "/tmp/aur-build/\$p" && makepkg --noconfirm --nodeps --clean)
+  fi
 done
 AUR
-    cp -v /tmp/aur-out/*.pkg.tar.* /tmp/profile/airootfs/root/starling/aur-repo/
+    find /tmp/aur-out -maxdepth 1 -name "*.pkg.tar.*" ! -name "*-debug-*" -exec cp -v {} /tmp/profile/airootfs/root/starling/aur-repo/ \;
 
     # Seed fast mirrors + parallel downloads in the live ISO
     cp /etc/pacman.d/mirrorlist /tmp/profile/airootfs/etc/pacman.d/mirrorlist
