@@ -2,7 +2,7 @@
     "id": "starlingIndicators",
     "name": "Starling Indicators",
     "description": "Hover-reveal cluster of quick toggles beside the clock: screen recording, reminder, night light, do not disturb and stay awake. Active toggles stay visible; the rest fade in on hover.",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "author": "Starling",
     "type": "widget",
     "capabilities": ["dankbar-widget"],

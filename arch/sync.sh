@@ -149,6 +149,12 @@ FOOT
   [[ -f "$home/.local/state/dms/session.json" ]] || install -m644 "$REPO/arch/dms/session.json" "$home/.local/state/dms/session.json"
   if [[ -n $owner ]]; then
     chown -R "$owner" "$home/.config" "$home/.local"
+    # Warn if a user directory shadows a Starling system plugin (triggers upstream DMS PluginService deadlock)
+    for pid in starling starlingIndicators starlingVolumeOsd elsewhen; do
+      if [[ -d "$home/.config/DankMaterialShell/plugins/$pid" ]]; then
+        echo "WARNING: $home/.config/DankMaterialShell/plugins/$pid shadows system plugin '$pid' (may deadlock in DMS 2.2.x; remove the user copy)." >&2
+      fi
+    done
   fi
 }
 

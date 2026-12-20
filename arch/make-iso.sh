@@ -32,7 +32,7 @@ M
     rm -rf /tmp/profile/airootfs/root/starling/output /tmp/profile/airootfs/root/starling/reference
 
     # Prebuild AUR packages once at ISO build time so installs are fast and clean
-    sed -i "/^OPTIONS=/ s/\bdebug\b/!debug/" /etc/makepkg.conf
+    sed -i -e "/^OPTIONS=/ s/\bdebug\b/!debug/" -e "s|https::/usr/bin/curl |https::/usr/bin/curl -4 |" /etc/makepkg.conf
     useradd -m builder
     mkdir -p /tmp/aur-build /tmp/aur-src /out/aur-cache
     chown -R builder:builder /tmp/aur-build /tmp/aur-src /out/aur-cache
