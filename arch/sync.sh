@@ -106,7 +106,9 @@ dms_mm=$(pacman -Q dux-shell 2>/dev/null | awk '{print $2}' | grep -oE '^[0-9]+\
 
 seed_home() {
   local home=$1 owner=$2
-  install -d "$home/.config/niri/dms" "$home/.config/foot" "$home/.config/starling" "$home/.config/dms" "$home/.local/state/dms"
+  install -d "$home/.config/niri/dms" "$home/.config/foot" "$home/.config/starling" \
+    "$home/.config/dms" "$home/.config/dgop" "$home/.config/gtk-3.0" "$home/.config/gtk-4.0" \
+    "$home/.local/state/dms" "$home/.local/share/color-schemes"
   if [[ ! -f "$home/.config/niri/config.kdl" ]]; then
     cat > "$home/.config/niri/config.kdl" <<'NIRI'
 // Starling niri entrypoint — put your own tweaks in ~/.config/niri/local.kdl
@@ -116,7 +118,7 @@ include optional=true "local.kdl"
 NIRI
   fi
   if [[ ! -f "$home/.config/foot/foot.ini" ]]; then
-    cat > "$home/.config/foot/foot.ini" <<FOOT
+    cat > "$home/.config/foot/foot.ini" <<'FOOT'
 term=xterm-256color
 title=foot
 locked-title=yes
@@ -131,8 +133,8 @@ font-bold-italic=JetBrainsMono Nerd Font:size=11
 style=block
 
 [main]
-include=$home/.config/foot/dank-colors.ini
-include=$home/.config/starling/foot-colors.ini
+include=~/.config/foot/dank-colors.ini
+include=~/.config/starling/foot-colors.ini
 
 [colors-dark]
 alpha=0.85

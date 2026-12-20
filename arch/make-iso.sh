@@ -8,19 +8,47 @@ OUT=$(realpath -m "${1:-$REPO/output}")
 mkdir -p "$OUT"
 
 echo "==> Building Starling-Arch.iso in archlinux:latest container..."
-podman run --rm --privileged \
+podman run --rm --privileged --security-opt label=disable \
   -v "$REPO:/src:ro" \
   -v "$OUT:/out" \
   docker.io/library/archlinux:latest \
   bash -euxo pipefail -c '
+    cat > /etc/pacman.d/mirrorlist <<M
+Server = https://mirror.rackspace.com/archlinux/\$repo/os/\$arch
+Server = https://geo.mirror.pkgbuild.com/\$repo/os/\$arch
+Server = https://mirrors.kernel.org/archlinux/\$repo/os/\$arch
+M
+    sed -i "s/^#ParallelDownloads.*/ParallelDownloads = 10/" /etc/pacman.conf
     pacman-key --init
-    pacman -Sy --noconfirm archiso git jq
+    pacman-key --populate archlinux
+    pacman -Sy --noconfirm archiso base-devel git jq jdk-openjdk gradle gettext
 
     cp -r /usr/share/archiso/configs/releng /tmp/profile
     # Bake Starling repo into the live ISO root
-    mkdir -p /tmp/profile/airootfs/root/starling /tmp/profile/airootfs/usr/local/bin
+    mkdir -p /tmp/profile/airootfs/root/starling/aur-repo \
+             /tmp/profile/airootfs/usr/local/bin \
+             /tmp/profile/airootfs/etc/pacman.d
     cp -a /src/. /tmp/profile/airootfs/root/starling/
     rm -rf /tmp/profile/airootfs/root/starling/output /tmp/profile/airootfs/root/starling/reference
+
+    # Prebuild AUR packages once at ISO build time so installs are fast and clean
+    useradd -m builder
+    mkdir -p /tmp/aur-build /tmp/aur-src /tmp/aur-out
+    chown -R builder:builder /tmp/aur-build /tmp/aur-src /tmp/aur-out
+    su - builder -s /bin/bash <<AUR
+set -euxo pipefail
+export SRCDEST=/tmp/aur-src PKGDEST=/tmp/aur-out
+mapfile -t pkgs < <(grep -vE "^[[:space:]]*(#|\$)" /src/arch/aur-packages.txt)
+for p in "\${pkgs[@]}"; do
+  git clone --depth 1 "https://aur.archlinux.org/\$p.git" "/tmp/aur-build/\$p"
+  (cd "/tmp/aur-build/\$p" && makepkg --noconfirm --nodeps --clean)
+done
+AUR
+    cp -v /tmp/aur-out/*.pkg.tar.* /tmp/profile/airootfs/root/starling/aur-repo/
+
+    # Seed fast mirrors + parallel downloads in the live ISO
+    cp /etc/pacman.d/mirrorlist /tmp/profile/airootfs/etc/pacman.d/mirrorlist
+    sed -i "s/^#ParallelDownloads.*/ParallelDownloads = 10/" /tmp/profile/pacman.conf
 
     cat > /tmp/profile/airootfs/usr/local/bin/starling-install <<EOF
 #!/usr/bin/env bash

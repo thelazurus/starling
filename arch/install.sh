@@ -41,6 +41,8 @@ if [[ $UNATTENDED == 1 ]]; then
   ENCRYPT=${STARLING_ENCRYPT:-1}
   LUKSPASS=${STARLING_LUKS_PASS:-}
   INSTALL_AUR=${STARLING_INSTALL_AUR:-1}
+  ENABLE_SSH=${STARLING_ENABLE_SSH:-0}
+  EXTRA_PKGS=${STARLING_EXTRA_PKGS:-}
 else
   clear || true
   cat <<'BANNER'
@@ -67,6 +69,8 @@ BANNER
     LUKSPASS=""
   fi
   INSTALL_AUR=1
+  ENABLE_SSH=${STARLING_ENABLE_SSH:-0}
+  EXTRA_PKGS=${STARLING_EXTRA_PKGS:-}
   echo
   echo "WARNING: ALL DATA ON $DISK WILL BE ERASED!"
   echo "  Disk:     $DISK (encrypt=$ENCRYPT)"
@@ -123,8 +127,14 @@ mount -o "$BTRFS_OPTS,subvol=@snapshots" "$BTRFS_DEV" /mnt/.snapshots
 mount -o umask=0077 "$EFI_PART" /mnt/boot
 
 echo "==> Installing Arch base + Starling packages via pacstrap..."
+sed -i 's/^#ParallelDownloads.*/ParallelDownloads = 10/' /etc/pacman.conf
 mapfile -t PKGS < <(grep -vE '^\s*(#|$)' "$REPO/arch/packages.txt")
+if [[ -n $EXTRA_PKGS ]]; then
+  # shellcheck disable=SC2206
+  PKGS+=($EXTRA_PKGS)
+fi
 pacstrap -K /mnt "${PKGS[@]}"
+sed -i 's/^#ParallelDownloads.*/ParallelDownloads = 10/' /mnt/etc/pacman.conf
 
 genfstab -U /mnt > /mnt/etc/fstab
 
@@ -147,7 +157,7 @@ echo "==> Configuring installed system in arch-chroot..."
 arch-chroot /mnt env \
   HOSTNAME="$HOSTNAME" TIMEZONE="$TIMEZONE" USERNAME="$USERNAME" \
   KCMD="$KCMD" MKINIT_HOOKS="$MKINIT_HOOKS" EFI_PART="$EFI_PART" DISK="$DISK" \
-  INSTALL_AUR="$INSTALL_AUR" \
+  INSTALL_AUR="$INSTALL_AUR" ENABLE_SSH="$ENABLE_SSH" \
   bash -s <<'CHROOT'
 set -euo pipefail
 
@@ -164,35 +174,6 @@ useradd -m -G wheel -s /bin/bash "$USERNAME"
 printf '%%wheel ALL=(ALL:ALL) ALL\n' > /etc/sudoers.d/10-wheel
 chmod 440 /etc/sudoers.d/10-wheel
 
-# mkinitcpio (systemd + plymouth + optional sd-encrypt)
-sed -i "s/^HOOKS=.*/HOOKS=($MKINIT_HOOKS)/" /etc/mkinitcpio.conf
-
-# Limine EFI install + Starling theme
-mkdir -p /boot/EFI/limine /boot/EFI/BOOT
-cp /usr/share/limine/BOOTX64.EFI /boot/EFI/limine/BOOTX64.EFI
-cp /usr/share/limine/BOOTX64.EFI /boot/EFI/BOOT/BOOTX64.EFI
-
-# Configure Limine default config & kernel cmdline for limine-mkinitcpio-hook
-cp /usr/share/starling/repo/arch/limine/limine.conf.tmpl /boot/limine.conf
-cat >> /boot/limine.conf <<LENTRY
-
-/Starling
-    protocol: linux
-    kernel_path: boot():/vmlinuz-linux
-    module_path: boot():/initramfs-linux.img
-    cmdline: $KCMD
-LENTRY
-
-mkdir -p /etc/default
-cat > /etc/default/limine <<LIMDEF
-ESP_PATH="/boot"
-KERNEL_CMDLINE[default]="$KCMD"
-BOOT_ORDER="*, *fallback, Snapshots"
-LIMDEF
-
-# Register UEFI boot entry for Limine (ignore if efivars unavailable)
-efibootmgr --create --disk "$DISK" --part 1 --label "Starling" --loader '\EFI\limine\BOOTX64.EFI' --unicode 2>/dev/null || true
-
 # Snapper root config (works offline via --no-dbus)
 umount /.snapshots 2>/dev/null || true
 rmdir /.snapshots 2>/dev/null || true
@@ -202,32 +183,87 @@ mkdir -p /.snapshots
 mount -a || true
 chmod 750 /.snapshots
 
-# Optional AUR packages (prebuilt -bin / tiny hooks)
+# Optional AUR packages: use prebuilt ISO packages if present (instant), else build via yay
 if [[ $INSTALL_AUR == 1 ]]; then
-  printf '%s ALL=(ALL) NOPASSWD: ALL\n' "$USERNAME" > /etc/sudoers.d/99-starling-install-tmp
-  chmod 440 /etc/sudoers.d/99-starling-install-tmp
-  su - "$USERNAME" -c '
-    set -euo pipefail
-    w=$(mktemp -d); trap "rm -rf $w" EXIT
-    git clone --depth 1 https://aur.archlinux.org/yay-bin.git "$w/yay-bin"
-    (cd "$w/yay-bin" && makepkg -si --noconfirm)
-    mapfile -t aur < <(grep -vE "^\s*(#|$)|^yay-bin$" /usr/share/starling/repo/arch/aur-packages.txt)
-    if ((${#aur[@]})); then
-      yay -S --noconfirm --needed --answerclean None --answerdiff None "${aur[@]}"
-    fi
-  '
-  rm -f /etc/sudoers.d/99-starling-install-tmp
+  shopt -s nullglob
+  prebuilt=(/usr/share/starling/repo/aur-repo/*.pkg.tar.*)
+  shopt -u nullglob
+  if ((${#prebuilt[@]})); then
+    echo "==> Installing prebuilt AUR packages (${#prebuilt[@]})..."
+    pacman -U --noconfirm --needed "${prebuilt[@]}"
+    rm -rf /usr/share/starling/repo/aur-repo
+  else
+    printf '%s ALL=(ALL) NOPASSWD: ALL\n' "$USERNAME" > /etc/sudoers.d/99-starling-install-tmp
+    chmod 440 /etc/sudoers.d/99-starling-install-tmp
+    su - "$USERNAME" -c '
+      set -euo pipefail
+      w=$(mktemp -d); trap "rm -rf $w" EXIT
+      git clone --depth 1 https://aur.archlinux.org/yay-bin.git "$w/yay-bin"
+      (cd "$w/yay-bin" && makepkg -si --noconfirm)
+      mapfile -t aur < <(grep -vE "^\s*(#|$)|^yay-bin$" /usr/share/starling/repo/arch/aur-packages.txt)
+      if ((${#aur[@]})); then
+        yay -S --noconfirm --needed --answerclean None --answerdiff None "${aur[@]}"
+      fi
+    '
+    rm -f /etc/sudoers.d/99-starling-install-tmp
+  fi
 fi
 
-# Apply Starling overlay, plugins, themes, agents, Elsewhen, Plymouth, greetd, user defaults
+# Apply Starling overlay, plugins, themes, agents, Elsewhen, Plymouth, greetd, /etc/os-release, user defaults
 /usr/share/starling/repo/arch/sync.sh
 
-# Rebuild initramfs with Plymouth + Starling theme (and Limine hook if installed)
-if command -v limine-mkinitcpio >/dev/null 2>&1; then
-  limine-mkinitcpio
+# mkinitcpio (systemd + plymouth + optional sd-encrypt + sd-btrfs-overlayfs for snapshot boots)
+if [[ -f /usr/lib/initcpio/install/sd-btrfs-overlayfs ]]; then
+  MKINIT_HOOKS="${MKINIT_HOOKS/filesystems/filesystems sd-btrfs-overlayfs}"
+fi
+sed -i "s/^HOOKS=.*/HOOKS=($MKINIT_HOOKS)/" /etc/mkinitcpio.conf
+
+# Limine EFI install + Starling theme + Snapper integration
+mkdir -p /boot/EFI/limine /boot/EFI/BOOT /etc/default
+cp /usr/share/limine/BOOTX64.EFI /boot/EFI/limine/BOOTX64.EFI
+cp /usr/share/limine/BOOTX64.EFI /boot/EFI/BOOT/BOOTX64.EFI
+cp /usr/share/starling/repo/arch/limine/limine.conf.tmpl /boot/limine.conf
+
+cat > /etc/default/limine <<LIMDEF
+TARGET_OS_NAME="Starling"
+ESP_PATH="/boot"
+KERNEL_CMDLINE[default]="$KCMD"
+BOOT_ORDER="*, *fallback, Snapshots"
+LIMDEF
+
+cat > /etc/limine-snapper-sync.conf <<LSS
+TARGET_OS_NAME="Starling"
+ESP_PATH="/boot"
+SNAPPER_CONFIG_NAME="root"
+ROOT_SUBVOLUME_PATH="/@"
+ROOT_SNAPSHOTS_PATH="/@snapshots"
+RESTORE_METHOD=replace
+TERMINAL="foot"
+TERMINAL_ARG="-e"
+EXCLUDE_SNAPSHOT_ENTRIES="*fallback, Windows*, windows*"
+SNAPSHOT_FORMAT_CHOICE=2
+LSS
+
+# Register UEFI boot entry for Limine (ignore if efivars unavailable)
+efibootmgr --create --disk "$DISK" --part 1 --label "Starling" --loader '\EFI\limine\BOOTX64.EFI' --unicode 2>/dev/null || true
+
+# Rebuild initramfs with Plymouth + Starling theme and populate Limine boot entries
+if command -v limine-update >/dev/null 2>&1; then
+  limine-update
 else
+  cat >> /boot/limine.conf <<LENTRY
+
+/Starling
+    protocol: linux
+    kernel_path: boot():/vmlinuz-linux
+    module_path: boot():/initramfs-linux.img
+    cmdline: $KCMD
+LENTRY
   mkinitcpio -P
 fi
+
+# Initial baseline snapshot
+snapper --no-dbus -c root create -d "Initial Starling install" 2>/dev/null || true
 
 # Enable core services
 systemctl enable NetworkManager.service bluetooth.service greetd.service \
@@ -235,6 +271,12 @@ systemctl enable NetworkManager.service bluetooth.service greetd.service \
   libvirtd.socket virtqemud.socket virtnetworkd.socket virtstoraged.socket \
   snapper-timeline.timer snapper-cleanup.timer 2>/dev/null || true
 systemctl enable limine-snapper-sync.service 2>/dev/null || true
+if [[ $ENABLE_SSH == 1 ]]; then
+  systemctl enable sshd.service 2>/dev/null || true
+fi
+if systemctl list-unit-files qemu-guest-agent.service >/dev/null 2>&1; then
+  systemctl enable qemu-guest-agent.service 2>/dev/null || true
+fi
 
 # Enable libvirt default NAT network autostart
 mkdir -p /etc/libvirt/qemu/networks/autostart

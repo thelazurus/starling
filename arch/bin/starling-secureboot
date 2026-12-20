@@ -68,7 +68,7 @@ echo "==> Enrolling keys (with --microsoft to keep hardware/OEM compatibility)..
 sudo sbctl enroll-keys --microsoft
 
 echo "==> Signing Limine and kernels/UKIs..."
-for f in /boot/EFI/BOOT/BOOTX64.EFI /boot/EFI/limine/BOOTX64.EFI /boot/EFI/limine/limine_x64.efi /boot/vmlinuz-linux /boot/vmlinuz-linux-*; do
+for f in /boot/EFI/BOOT/BOOTX64.EFI /boot/EFI/limine/BOOTX64.EFI /boot/EFI/limine/limine_x64.efi /boot/vmlinuz-linux /boot/vmlinuz-linux-* /boot/*/linux*/vmlinuz*; do
   [[ -f $f ]] && sudo sbctl sign -s "$f" || true
 done
 if [[ -d /boot/EFI/Linux ]]; then
