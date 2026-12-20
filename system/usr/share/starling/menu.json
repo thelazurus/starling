@@ -28,6 +28,7 @@
     {"icon":"screenshot_region","label":"Screenshot of an area","cmd":"dms screenshot"},
     {"icon":"fullscreen","label":"Screenshot of the screen","cmd":"dms screenshot full"},
     {"icon":"select_window","label":"Screenshot of a window","cmd":"dms screenshot window"},
+    {"icon":"screen_record","label":"Screen recording","keys":"record video capture","cmd":"starling-capture-screenrecording"},
     {"icon":"document_scanner","label":"Copy text from the screen","keys":"ocr","cmd":"zocr screenshot"},
     {"icon":"colorize","label":"Pick a color","keys":"colour","cmd":"dms ipc call color-picker toggle"}
   ]},
@@ -37,7 +38,8 @@
     {"icon":"coffee","label":"Stay awake","keys":"idle sleep caffeine","cmd":"dms ipc call inhibit toggle"},
     {"icon":"speed","label":"Power profile","keys":"battery performance","cmd":"dms ipc call powerprofile toggle"},
     {"icon":"dock_to_bottom","label":"Dock","cmd":"dms ipc call dock toggle"},
-    {"icon":"toolbar","label":"Bar","cmd":"dms ipc call bar toggle index 0"}
+    {"icon":"toolbar","label":"Bar","cmd":"dms ipc call bar toggle index 0"},
+    {"icon":"public","label":"World clock","keys":"elsewhen timezones globe","cmd":"dms ipc call starling.elsewhen toggle"}
   ]},
   {"id":"setup","icon":"settings","label":"Setup","items":[
     {"icon":"settings","label":"All settings","cmd":"dms ipc call settings open"},
@@ -71,7 +73,7 @@
     ]}
   ]},
   {"id":"learn","icon":"school","label":"Learn","items":[
-    {"icon":"keyboard","label":"Shortcuts","keys":"hotkeys help","cmd":"niri msg action show-hotkey-overlay"},
+    {"icon":"keyboard","label":"Shortcuts","keys":"hotkeys help","cmd":"dms ipc call keybinds toggle niri"},
     {"icon":"menu_book","label":"niri manual","cmd":"xdg-open https://niri-wm.github.io/niri/"},
     {"icon":"menu_book","label":"Dux Shell manual","cmd":"xdg-open https://duxlabs.dev/docs/"}
   ]},

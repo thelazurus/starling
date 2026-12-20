@@ -173,6 +173,9 @@ case $c in
   models) exec /usr/libexec/starling-run starling-models "$@" ;;
   menu) exec dms ipc call starling menu "${1:-root}" ;;
   panel) exec dms ipc call starling.agents toggle ;;
+  clock) exec dms ipc call starling.elsewhen toggle ;;
+  reminder) exec starling-reminder "$@" ;;
+  record) exec starling-capture-screenrecording "$@" ;;
   browser) browser "$@" ;;
   crash) crash "$@" ;;
   desktop) exec /usr/libexec/starling-desktop "$@" ;;

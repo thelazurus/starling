@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs inside the image build. Any failure stops the build, so a bad image never ships.
 set -euxo pipefail
-chmod 755 /usr/libexec/starling-run /usr/libexec/starling-brave-origin /usr/libexec/starling-crash-watch /usr/libexec/starling-desktop /usr/bin/starling /usr/bin/starling-motd /usr/bin/starling-fetch
+chmod 755 /usr/libexec/starling-run /usr/libexec/starling-brave-origin /usr/libexec/starling-crash-watch /usr/libexec/starling-desktop /usr/bin/starling /usr/bin/starling-motd /usr/bin/starling-fetch /usr/bin/starling-reminder /usr/bin/starling-capture-screenrecording /usr/bin/starling-cluster-state
 
 # Dictation: upstream binary, checked against the release checksums
 work=$(mktemp -d); cd "$work"
@@ -52,12 +52,25 @@ systemctl disable flatpak-preinstall.service; systemctl enable flatpak-preinstal
 systemctl --global enable starling-voxtype.service starling-crash-watch.service starling-skills.service starling-first-run.service
 gtk-update-icon-cache -f /usr/share/icons/hicolor || true
 
-# The Starling plugin: on by default, in the bar, and on Super+Space
+# Starling plugins: on by default, chromeless bar with clock pinned to true center (odd centerWidgets count), and Super+Space menu
 zd=/usr/share/starling/base/zdots/dot_config
 sed -i '/Mod+Space hotkey-overlay-title="Application Launcher"/,/^    }/d' "$zd/niri/dms/binds.kdl"; ! grep -q 'Mod+Space' "$zd/niri/dms/binds.kdl"
-jq -n '{starling:{enabled:true}}' > "$zd/DankMaterialShell/plugin_settings.json"
-jq '.barConfigs[0].rightWidgets |= ([{id:"starling",enabled:true}] + .) | .dockConfigs[0] |= (.enabled=true | .smartAutoHide=true | .launcherEnabled=true | .launcherLogoMode="os" | .spacing=8 | .itemSpacing=8 | .margin=8)' "$zd/DankMaterialShell/settings.json" > "$work/settings.json"
-jq -e '.barConfigs[0].rightWidgets[0].id=="starling" and .dockConfigs[0].enabled' "$work/settings.json"; install -m644 "$work/settings.json" "$zd/DankMaterialShell/settings.json"
+jq -n '{starling:{enabled:true},starlingIndicators:{enabled:true},starlingSpacer:{enabled:true},elsewhen:{enabled:true}}' > "$zd/DankMaterialShell/plugin_settings.json"
+jq '
+  .weatherEnabled = true | .useAutoLocation = true |
+  .barConfigs[0].noBackground = true |
+  .barConfigs[0].centerWidgets |= [
+    (.[] | select((type=="object" and .id=="music") or .=="music")),
+    {id:"starlingIndicators",pluginId:"starlingIndicators",enabled:true,background:false},
+    (.[] | select((type=="object" and .id=="clock") or .=="clock")),
+    {id:"weather",enabled:true},
+    {id:"starlingSpacer",pluginId:"starlingSpacer",enabled:true,background:false}
+  ] |
+  .barConfigs[0].rightWidgets |= ([{id:"starling",enabled:true},{id:"elsewhen",pluginId:"elsewhen",enabled:true}] + .) |
+  .dockConfigs[0] |= (.enabled=true | .smartAutoHide=true | .launcherEnabled=true | .launcherLogoMode="os" | .spacing=8 | .itemSpacing=8 | .margin=8)
+' "$zd/DankMaterialShell/settings.json" > "$work/settings.json"
+jq -e '.weatherEnabled and .useAutoLocation and .barConfigs[0].noBackground and (.barConfigs[0].centerWidgets|map(.id)==["music","starlingIndicators","clock","weather","starlingSpacer"]) and .barConfigs[0].rightWidgets[0].id=="starling" and .barConfigs[0].rightWidgets[1].id=="elsewhen" and .dockConfigs[0].enabled' "$work/settings.json"
+install -m644 "$work/settings.json" "$zd/DankMaterialShell/settings.json"
 
 # One typeface for the bar, menus and terminal, like Omarchy; apps keep their normal font
 font="JetBrainsMono Nerd Font"
@@ -77,7 +90,8 @@ fi
 
 # Checks
 jq -e 'def ok: (.label|type=="string") and ((.items|type=="array") or .apps or .cmd or .term) and ((.items//[])|all(ok)); all(ok)' /usr/share/starling/menu.json
-bash -n /usr/bin/starling; bash -n /usr/libexec/starling-brave-origin; bash -n /usr/libexec/starling-crash-watch; python3 -c "import ast;ast.parse(open('/usr/libexec/starling-desktop').read())"
+bash -n /usr/bin/starling; bash -n /usr/bin/starling-reminder; bash -n /usr/bin/starling-capture-screenrecording; bash -n /usr/bin/starling-cluster-state; bash -n /usr/libexec/starling-brave-origin; bash -n /usr/libexec/starling-crash-watch; python3 -c "import ast;ast.parse(open('/usr/libexec/starling-desktop').read())"
+for p in /etc/xdg/quickshell/dms-plugins/*/plugin.json; do jq -e . "$p" >/dev/null; done
 niri validate -c /usr/share/starling/niri/agent-desktop.kdl
 command -v dbus-run-session
 [[ $(readlink -f /usr/lib/systemd/system/dbus.service /etc/systemd/system/dbus.service 2>/dev/null) == *dbus-broker* ]]  # still the system bus

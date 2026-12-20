@@ -1,0 +1,33 @@
+#!/bin/bash
+# starling-cluster-state — aggregate the five toggle states for the Starling
+# indicator cluster widget, as a single JSON object:
+#   {"night":bool,"dnd":bool,"stayAwake":bool,"recording":bool,"reminderCount":int}
+
+set -uo pipefail
+
+night=false dnd=false awake=false rec=false rcount=0
+
+if dms ipc call night status 2>/dev/null | grep -qi 'night mode: enabled'; then
+  night=true
+fi
+
+if [[ "$(dms ipc call notifications getDoNotDisturb 2>/dev/null)" == "true" ]]; then
+  dnd=true
+fi
+
+# "Idle inhibit is enabled" vs "... disabled" — "disabled" does not contain "enabled".
+if dms ipc call inhibit status 2>/dev/null | grep -qiE '(^|[^s])enabled'; then
+  awake=true
+fi
+
+if starling-capture-screenrecording --status >/dev/null 2>&1; then
+  rec=true
+fi
+
+rcount=$(starling-reminder show --json 2>/dev/null | jq -r '.count // 0' 2>/dev/null)
+[[ $rcount =~ ^[0-9]+$ ]] || rcount=0
+
+jq -cn \
+  --argjson night "$night" --argjson dnd "$dnd" --argjson awake "$awake" \
+  --argjson rec "$rec" --argjson rc "$rcount" \
+  '{night:$night,dnd:$dnd,stayAwake:$awake,recording:$rec,reminderCount:$rc}'

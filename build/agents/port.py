@@ -48,6 +48,7 @@ for p in out.glob("shell/**/*.qml"):
     if p.parent.name in ("Ui", "Commons"): t = t.replace(f'import "{up}/{p.parent.name}"\n', "")
     p.write_text(t)
 single = {"Border", "Color", "I18n", "IpcRegistry", "Style", "Util"}
+shutil.copy(ours / "qml" / "Button.qml", out / "shell/Ui/Button.qml")
 for d in ("Ui", "Commons"):
     names = sorted(p.stem for p in (out / "shell" / d).glob("*.qml")) + (["Color"] if d == "Commons" else [])
     (out / "shell" / d / "qmldir").write_text("".join(f"{'singleton ' if n in single else ''}{n} 1.0 {n}.qml\n" for n in names))
@@ -61,12 +62,22 @@ edit("shell/Commons/Style.qml", ("import QtQuick\n", "import QtQuick\nimport qs.
      ("property int fontBaseSize: 12", "property int fontBaseSize: Dux.Theme.fontSizeSmall"))
 cut("shell/Commons/Style.qml", "  property bool refreshPending: false")
 edit("shell/Commons/I18n.qml", ('Quickshell.env("STARLING_PATH")', f'"{HOME}"'))
+edit("shell/plugins/panels/elsewhen/Globe.qml", ('Quickshell.env("STARLING_PATH")', f'"{HOME}"'))
+edit("shell/plugins/panels/elsewhen/MiniGlobe.qml", ('Quickshell.env("STARLING_PATH")', f'"{HOME}"'))
 edit("shell/Commons/Util.qml", ("  function childEnvPrefix() {\n    var prefix = [\n", f'  function childEnvPrefix() {{\n    var prefix = [\n      "{RUN}",\n'))
 
-# --- the panel: the bar draws the button, and every command goes through starling-run
+# --- the panels: the bar draws the button, and every command goes through starling-run
 p = out / "shell/plugins/agents/Panel.qml"; t = p.read_text()
 a = t.index("  BarIconButton {\n    id: button\n"); b = t.index("  KeyboardPanel {\n", a)
 p.write_text(t[:a] + "  Item {\n    id: button\n    anchors.fill: parent\n    readonly property string text: \"\U000f16a3\"\n  }\n\n" + t[b:])
+
+p = out / "shell/plugins/panels/elsewhen/Panel.qml"; t = p.read_text()
+a = t.index("  BarIconButton {\n    id: button\n"); b = t.index("  KeyboardPanel {\n", a)
+p.write_text(t[:a] + "  Item {\n    id: button\n    anchors.fill: parent\n    readonly property string text: \"\U000f01e7\"\n  }\n\n" + t[b:])
+edit("shell/plugins/panels/elsewhen/Panel.qml",
+     ('Util.execArgv(["starling-notification-send", title])', 'Util.execArgv(["notify-send", "-a", "Starling", title])'))
+edit("shell/plugins/panels/elsewhen/Model.js",
+     ('sudo -n /usr/bin/starling-apply-timezone "$1" && starling-shell -q starling.clock refresh', 'timedatectl set-timezone "$1"'))
 for f in ("shell/plugins/agents/Panel.qml", "shell/plugins/agents/Main.qml", "shell/plugins/local-models/Models.qml"):
     p = out / f; t = p.read_text()
     t = re.sub(r'(command(?::| =) )\["(starling-|bash)', rf'\1["{RUN}", "\2', t)

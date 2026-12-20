@@ -1,0 +1,14 @@
+{
+  "id": "elsewhen",
+  "name": "World Clock",
+  "description": "Time across cities with a spinnable globe (ported from Omarchy Elsewhen, MIT)",
+  "version": "1.1.0",
+  "author": "Starling",
+  "license": "MIT",
+  "type": "widget",
+  "capabilities": ["dankbar-widget"],
+  "component": "./Elsewhen.qml",
+  "icon": "public",
+  "requires_dms": ">=2.2.0",
+  "permissions": ["settings_read", "process"]
+}

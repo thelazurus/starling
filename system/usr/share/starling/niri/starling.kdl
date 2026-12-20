@@ -49,7 +49,7 @@ binds {
     Mod+Ctrl+S hotkey-overlay-title="Send to scratchpad" { spawn "dms" "ipc" "call" "scratchpad" "move" ""; }
 
     // System
-    Mod+K hotkey-overlay-title="Keyboard shortcuts" { show-hotkey-overlay; }
+    Mod+K repeat=false hotkey-overlay-title="Keyboard shortcuts" { spawn "dms" "ipc" "call" "keybinds" "toggle" "niri"; }
     Mod+Escape hotkey-overlay-title="System menu" { spawn "starling" "menu" "system"; }
     Mod+Ctrl+Escape allow-inhibiting=false { toggle-keyboard-shortcuts-inhibit; }
     Mod+Ctrl+L hotkey-overlay-title="Lock" { spawn "dms" "ipc" "call" "lock" "lock"; }
