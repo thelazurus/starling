@@ -16,14 +16,14 @@ echo "==> Building Starling-Arch.iso in archlinux:latest container via $CTR..."
   docker.io/library/archlinux:latest \
   bash -euxo pipefail -c '
     cat > /etc/pacman.d/mirrorlist <<M
-Server = https://mirror.rackspace.com/archlinux/\$repo/os/\$arch
 Server = https://geo.mirror.pkgbuild.com/\$repo/os/\$arch
+Server = https://mirror.rackspace.com/archlinux/\$repo/os/\$arch
 Server = https://mirrors.kernel.org/archlinux/\$repo/os/\$arch
 M
     sed -i "s/^#ParallelDownloads.*/ParallelDownloads = 10/" /etc/pacman.conf
     pacman-key --init
     pacman-key --populate archlinux
-    pacman -Sy --noconfirm archiso base-devel git jq jdk-openjdk gradle gettext
+    pacman -Syu --noconfirm --needed archiso base-devel git jq jdk-openjdk gradle gettext
 
     cp -r /usr/share/archiso/configs/releng /tmp/profile
     # Bake Starling repo into the live ISO root
