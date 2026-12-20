@@ -9,13 +9,13 @@ Work from evidence. Give an honest account, not a plausible story. Names and str
 
 1. **Facts:** `coredumpctl info <pid>`. Note the command line: it often shows what the program was working on. `coredumpctl list` shows if it is a one-off or a pattern.
 2. **Boring causes first:** memory (`free -h`, the journal for OOM kills). A killed process isn't a bug in that process.
-3. **Timeline:** compare the crash time with the journal around it, file times, and recent updates (`bootc status`, `flatpak history`).
+3. **Timeline:** compare the crash time with the journal around it, file times, and recent updates (`tail -n 30 /var/log/pacman.log`, `snapper list`, `flatpak history`).
 4. **Other threads:** they show what was in progress. Note plugins and third-party drivers, but don't blame them without evidence.
-5. **Symbols, if gdb is available** (a Distrobox is fine). Fedora runs a public symbol server:
+5. **Symbols, if gdb is available.** Arch runs a public debuginfod symbol server:
    ```bash
    core=$(mktemp -t crash-XXXXXX.core); trap 'rm -f "$core"' EXIT
    coredumpctl dump <pid> --output="$core"
-   DEBUGINFOD_URLS=https://debuginfod.fedoraproject.org gdb -q <executable> "$core" -batch -ex 'set debuginfod enabled on' -ex bt
+   DEBUGINFOD_URLS="https://debuginfod.archlinux.org" gdb -q <executable> "$core" -batch -ex 'set debuginfod enabled on' -ex bt
    ```
    A core is a copy of the program's memory and can hold passwords. Use a fresh temporary file, delete it afterwards, never upload it. Never invent names for frames that don't resolve.
 

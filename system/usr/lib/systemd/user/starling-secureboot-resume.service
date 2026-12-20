@@ -1,0 +1,11 @@
+[Unit]
+Description=Resume Starling Secure Boot setup after returning from UEFI Firmware Settings
+After=graphical-session.target dms.service
+PartOf=graphical-session.target
+ConditionPathExists=%h/.config/starling/secureboot-pending
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/bash -c 'end=$((SECONDS+60)); until dms ipc call theme getMode >/dev/null 2>&1; do ((SECONDS<end)) || exit 1; sleep 0.5; done; exec /usr/libexec/starling-run starling-launch-floating-terminal-with-presentation "starling secureboot"'
+KillMode=process
+[Install]
+WantedBy=graphical-session.target

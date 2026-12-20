@@ -45,8 +45,8 @@ if [[ $choice == 1 || $choice == 3 ]]; then
   sudo systemctl enable --now fprintd.service
   echo "==> Enrolling your right index finger (press Ctrl+C to skip)..."
   fprintd-enroll "$USER" || true
-  if ask "Enable fingerprint auth in sudo, polkit, greetd, and dms lock screen?"; then
-    for p in /etc/pam.d/sudo /etc/pam.d/polkit-1 /etc/pam.d/greetd /etc/pam.d/dms /etc/pam.d/system-local-login; do
+  if ask "Enable fingerprint auth in sudo, polkit, login (greetd), and dms lock screen?"; then
+    for p in /etc/pam.d/sudo /etc/pam.d/polkit-1 /etc/pam.d/system-local-login /etc/pam.d/dms; do
       add_pam_line "$p" "auth       sufficient   pam_fprintd.so"
     done
     echo "Fingerprint enabled in PAM (backups saved as *.bak-*)."
@@ -72,8 +72,8 @@ if [[ $choice == 2 || $choice == 3 ]]; then
   if ask "Enroll your face now (sudo howdy add)?"; then
     sudo howdy add
   fi
-  if ask "Enable howdy face auth in sudo, polkit, greetd, and dms lock screen?"; then
-    for p in /etc/pam.d/sudo /etc/pam.d/polkit-1 /etc/pam.d/greetd /etc/pam.d/dms /etc/pam.d/system-local-login; do
+  if ask "Enable howdy face auth in sudo, polkit, login (greetd), and dms lock screen?"; then
+    for p in /etc/pam.d/sudo /etc/pam.d/polkit-1 /etc/pam.d/system-local-login /etc/pam.d/dms; do
       add_pam_line "$p" "auth       sufficient   pam_howdy.so"
     done
     echo "Howdy enabled in PAM (backups saved as *.bak-*)."

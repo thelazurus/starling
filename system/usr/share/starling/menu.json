@@ -57,7 +57,7 @@
     {"icon":"tune","label":"My hotkeys file","keys":"niri config","cmd":"mkdir -p ~/.config/niri && touch ~/.config/niri/local.kdl && xdg-open ~/.config/niri/local.kdl"}
   ]},
   {"id":"install","icon":"download","label":"Install","items":[
-    {"icon":"storefront","label":"Apps from the store","keys":"bazaar flatpak","cmd":"flatpak run io.github.kolunmi.Bazaar"},
+    {"icon":"storefront","label":"Apps from the store","keys":"bazaar flatpak","cmd":"sh -c 'if flatpak info io.github.kolunmi.Bazaar >/dev/null 2>&1; then exec flatpak run io.github.kolunmi.Bazaar; else exec /usr/libexec/starling-run starling-launch-floating-terminal-with-presentation \"flatpak remote-add --if-not-exists --user flathub https://dl.flathub.org/repo/flathub.flatpakrepo && flatpak install -y --user flathub io.github.kolunmi.Bazaar && flatpak run io.github.kolunmi.Bazaar\"; fi'"},
     {"icon":"public","label":"Browser","keys":"firefox brave origin zen chromium chrome default","cmd":"starling browser pick"},
     {"icon":"description","label":"Office (LibreOffice)","keys":"word excel documents spreadsheet","term":"sudo pacman -S --needed libreoffice-fresh"},
     {"icon":"mail","label":"Email (Thunderbird)","keys":"mail","term":"sudo pacman -S --needed thunderbird"},

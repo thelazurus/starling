@@ -5,12 +5,13 @@
 set -euo pipefail
 
 mode=${1:-interactive}
+flag="${XDG_CONFIG_HOME:-$HOME/.config}/starling/secureboot-pending"
 if ! command -v sbctl >/dev/null 2>&1; then
   echo "sbctl is not installed. Run: sudo pacman -S sbctl" >&2
   exit 1
 fi
 
-status_json=$(sudo sbctl status --json 2>/dev/null || sbctl status --json 2>/dev/null || echo '{}')
+status_json=$(sbctl status --json 2>/dev/null || sudo -n sbctl status --json 2>/dev/null || echo '{}')
 sb_enabled=$(jq -r '.secure_boot // false' <<<"$status_json")
 setup_mode=$(jq -r '.setup_mode // false' <<<"$status_json")
 installed=$(jq -r '.installed // false' <<<"$status_json")
@@ -22,6 +23,7 @@ if [[ $mode == --status ]]; then
 fi
 
 if [[ $sb_enabled == true ]]; then
+  rm -f "$flag"
   echo "Secure Boot is already enabled on this machine."
   sudo sbctl verify || true
   exit 0
@@ -48,8 +50,12 @@ To turn Secure Boot on with Starling's own keys:
 STEPS
   read -rp "Reboot into UEFI Firmware Settings now? [y/N] " ans </dev/tty
   if [[ $ans == [yY]* ]]; then
+    mkdir -p "$(dirname "$flag")"
+    : > "$flag"
+    echo "Wizard will resume automatically after you reboot back into Starling."
     exec systemctl reboot --firmware-setup
   fi
+  rm -f "$flag"
   echo "Skipped for now. Run 'starling secureboot' anytime from a terminal or Menu -> Setup -> Secure Boot."
   exit 0
 fi
@@ -57,7 +63,7 @@ fi
 echo "UEFI Setup Mode detected! Ready to create keys, enroll them (keeping Microsoft keys), and sign your bootloader & kernels."
 echo
 read -rp "Continue with Secure Boot enrollment? [Y/n] " ans </dev/tty
-[[ -z $ans || $ans == [yY]* ]] || { echo "Cancelled."; exit 0; }
+[[ -z $ans || $ans == [yY]* ]] || { rm -f "$flag"; echo "Cancelled."; exit 0; }
 
 if [[ $installed != true ]]; then
   echo "==> Creating Secure Boot keys..."
@@ -86,6 +92,7 @@ command -v limine-enroll-config >/dev/null 2>&1 && sudo limine-enroll-config || 
 
 echo "==> Verifying EFI signatures (note: Limine verifies kernels by BLAKE2b hash, not sbctl)..."
 sudo sbctl verify || true
+rm -f "$flag"
 
 echo
 echo "Keys enrolled and boot files signed! Future kernel/Limine updates sign themselves automatically."

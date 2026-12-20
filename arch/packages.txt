@@ -34,6 +34,16 @@ matugen
 greetd
 xwayland-satellite
 foot
+xdg-terminal-exec
+xdg-utils
+fastfetch
+gum
+fzf
+nano
+file
+dbus
+brightnessctl
+playerctl
 ttf-jetbrains-mono-nerd
 noto-fonts
 noto-fonts-emoji
@@ -91,6 +101,7 @@ libvirt
 qemu-desktop
 swtpm
 virt-manager
+virt-viewer
 freerdp
 edk2-ovmf
 dnsmasq

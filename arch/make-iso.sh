@@ -6,9 +6,11 @@ set -euo pipefail
 REPO=$(realpath "$(dirname "$0")/..")
 OUT=$(realpath -m "${1:-$REPO/output}")
 mkdir -p "$OUT"
+CTR=${CONTAINER_ENGINE:-$(command -v podman || command -v docker || true)}
+[[ -n $CTR ]] || { echo "Need podman or docker installed." >&2; exit 1; }
 
-echo "==> Building Starling-Arch.iso in archlinux:latest container..."
-podman run --rm --privileged --security-opt label=disable \
+echo "==> Building Starling-Arch.iso in archlinux:latest container via $CTR..."
+"$CTR" run --rm --privileged --security-opt label=disable \
   -v "$REPO:/src:ro" \
   -v "$OUT:/out" \
   docker.io/library/archlinux:latest \

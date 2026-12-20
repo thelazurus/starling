@@ -169,10 +169,13 @@ printf 'LANG=en_US.UTF-8\n' > /etc/locale.conf
 printf 'KEYMAP=us\n' > /etc/vconsole.conf
 printf '%s\n' "$HOSTNAME" > /etc/hostname
 
-# Admin user
-useradd -m -G wheel -s /bin/bash "$USERNAME"
+# Admin user (wheel + libvirt for passwordless VM management)
+useradd -m -G wheel,libvirt -s /bin/bash "$USERNAME"
 printf '%%wheel ALL=(ALL:ALL) ALL\n' > /etc/sudoers.d/10-wheel
 chmod 440 /etc/sudoers.d/10-wheel
+
+# Enable Flathub remote for optional Flatpak apps
+flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo 2>/dev/null || true
 
 # Snapper root config (works offline via --no-dbus)
 umount /.snapshots 2>/dev/null || true

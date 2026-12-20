@@ -52,9 +52,10 @@ install -m644 -t /usr/share/icons/hicolor/256x256/apps "$SHARE"/agents/icons/*.p
 rm -rf "$SHARE/agents/icons"
 gtk-update-icon-cache -f /usr/share/icons/hicolor >/dev/null 2>&1 || true
 
-# 5. System configs: /etc/niri/local.kdl (don't overwrite user edits), profile.d, fontconfig, systemd user units
-install -d /etc/niri /etc/profile.d /etc/fonts/conf.d /usr/lib/systemd/user
+# 5. System configs: /etc/niri/local.kdl (don't overwrite user edits), xdg-terminals, profile.d, fontconfig, systemd user units
+install -d /etc/niri /etc/xdg /etc/profile.d /etc/fonts/conf.d /usr/lib/systemd/user
 [[ -e /etc/niri/local.kdl ]] || install -m644 "$REPO/system/etc/niri/local.kdl" /etc/niri/local.kdl
+printf 'foot.desktop\n' > /etc/xdg/xdg-terminals.list
 install -m644 "$REPO/system/etc/profile.d/starling-agents.sh" /etc/profile.d/starling-agents.sh
 if [[ -f "$REPO/system/usr/share/fontconfig/conf.avail/45-starling.conf" ]]; then
   install -Dm644 "$REPO/system/usr/share/fontconfig/conf.avail/45-starling.conf" /usr/share/fontconfig/conf.avail/45-starling.conf
@@ -62,10 +63,10 @@ if [[ -f "$REPO/system/usr/share/fontconfig/conf.avail/45-starling.conf" ]]; the
   fc-cache -s >/dev/null 2>&1 || true
 fi
 
-for u in starling-voxtype.service starling-crash-watch.service starling-skills.service starling-first-run.service; do
+for u in starling-voxtype.service starling-crash-watch.service starling-skills.service starling-first-run.service starling-secureboot-resume.service; do
   [[ -f "$REPO/system/usr/lib/systemd/user/$u" ]] && install -m644 "$REPO/system/usr/lib/systemd/user/$u" "/usr/lib/systemd/user/$u"
 done
-systemctl --global enable dms.service dsearch.service starling-voxtype.service starling-crash-watch.service starling-skills.service starling-first-run.service 2>/dev/null || true
+systemctl --global enable dms.service dsearch.service starling-voxtype.service starling-crash-watch.service starling-skills.service starling-first-run.service starling-secureboot-resume.service 2>/dev/null || true
 
 # 6. Plymouth Starling theme (BGRT maker logo + spinner + Starling watermark)
 if [[ -d /usr/share/plymouth/themes/bgrt && -d /usr/share/plymouth/themes/spinner ]]; then
