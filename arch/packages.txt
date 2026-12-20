@@ -15,9 +15,16 @@ plymouth
 sbctl
 snapper
 snap-pac
+inotify-tools
 openssh
 sudo
 zstd
+
+# GPU drivers & hardware acceleration (Intel Arc / Lunar Lake + AMD)
+mesa
+vulkan-intel
+intel-media-driver
+vulkan-radeon
 
 # Desktop: niri + Dux Shell (DMS) + greetd + fonts
 niri
@@ -54,6 +61,7 @@ pipewire-pulse
 pipewire-alsa
 pipewire-jack
 wireplumber
+rtkit
 networkmanager
 bluez
 bluez-utils

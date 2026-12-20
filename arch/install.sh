@@ -183,6 +183,33 @@ mkdir -p /.snapshots
 mount -a || true
 chmod 750 /.snapshots
 
+# Pre-configure Limine + Snapper sync BEFORE installing limine-mkinitcpio-hook
+mkdir -p /boot/EFI/limine /boot/EFI/BOOT /etc/default
+cp /usr/share/limine/BOOTX64.EFI /boot/EFI/limine/BOOTX64.EFI
+cp /usr/share/limine/BOOTX64.EFI /boot/EFI/BOOT/BOOTX64.EFI
+cp /usr/share/starling/repo/arch/limine/limine.conf.tmpl /boot/limine.conf
+
+cat > /etc/default/limine <<LIMDEF
+TARGET_OS_NAME="Starling"
+ESP_PATH="/boot"
+KERNEL_CMDLINE[default]="$KCMD"
+BOOT_ORDER="*, *fallback, Snapshots"
+FIND_BOOTLOADERS=no
+LIMDEF
+
+cat > /etc/limine-snapper-sync.conf <<LSS
+TARGET_OS_NAME="Starling"
+ESP_PATH="/boot"
+SNAPPER_CONFIG_NAME="root"
+ROOT_SUBVOLUME_PATH="/@"
+ROOT_SNAPSHOTS_PATH="/@snapshots"
+RESTORE_METHOD=replace
+TERMINAL="foot"
+TERMINAL_ARG="-e"
+EXCLUDE_SNAPSHOT_ENTRIES="*fallback, Windows*, windows*"
+SNAPSHOT_FORMAT_CHOICE=2
+LSS
+
 # Optional AUR packages: use prebuilt ISO packages if present (instant), else build via yay
 if [[ $INSTALL_AUR == 1 ]]; then
   shopt -s nullglob
@@ -218,39 +245,11 @@ if [[ -f /usr/lib/initcpio/install/sd-btrfs-overlayfs ]]; then
 fi
 sed -i "s/^HOOKS=.*/HOOKS=($MKINIT_HOOKS)/" /etc/mkinitcpio.conf
 
-# Limine EFI install + Starling theme + Snapper integration
-mkdir -p /boot/EFI/limine /boot/EFI/BOOT /etc/default
-cp /usr/share/limine/BOOTX64.EFI /boot/EFI/limine/BOOTX64.EFI
-cp /usr/share/limine/BOOTX64.EFI /boot/EFI/BOOT/BOOTX64.EFI
-cp /usr/share/starling/repo/arch/limine/limine.conf.tmpl /boot/limine.conf
-
-cat > /etc/default/limine <<LIMDEF
-TARGET_OS_NAME="Starling"
-ESP_PATH="/boot"
-KERNEL_CMDLINE[default]="$KCMD"
-BOOT_ORDER="*, *fallback, Snapshots"
-LIMDEF
-
-cat > /etc/limine-snapper-sync.conf <<LSS
-TARGET_OS_NAME="Starling"
-ESP_PATH="/boot"
-SNAPPER_CONFIG_NAME="root"
-ROOT_SUBVOLUME_PATH="/@"
-ROOT_SNAPSHOTS_PATH="/@snapshots"
-RESTORE_METHOD=replace
-TERMINAL="foot"
-TERMINAL_ARG="-e"
-EXCLUDE_SNAPSHOT_ENTRIES="*fallback, Windows*, windows*"
-SNAPSHOT_FORMAT_CHOICE=2
-LSS
-
-# Register UEFI boot entry for Limine (ignore if efivars unavailable)
-efibootmgr --create --disk "$DISK" --part 1 --label "Starling" --loader '\EFI\limine\BOOTX64.EFI' --unicode 2>/dev/null || true
-
 # Rebuild initramfs with Plymouth + Starling theme and populate Limine boot entries
 if command -v limine-update >/dev/null 2>&1; then
   limine-update
 else
+  efibootmgr --create --disk "$DISK" --part 1 --label "Starling" --loader '\EFI\limine\BOOTX64.EFI' --unicode 2>/dev/null || true
   cat >> /boot/limine.conf <<LENTRY
 
 /Starling

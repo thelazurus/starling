@@ -79,6 +79,11 @@ EOF
       -e "s/^iso_publisher=.*/iso_publisher=\"Starling\"/" \
       -e "s/^iso_application=.*/iso_application=\"Starling Arch Installer\"/" \
       /tmp/profile/profiledef.sh
+    cat >> /tmp/profile/profiledef.sh <<PERMS
+file_permissions["/usr/local/bin/starling-install"]="0:0:755"
+file_permissions["/root/starling/arch/install.sh"]="0:0:755"
+file_permissions["/root/starling/arch/sync.sh"]="0:0:755"
+PERMS
 
     mkarchiso -v -w /tmp/work -o /out /tmp/profile
     iso=$(ls -t /out/Starling-Arch-*.iso | head -n1)

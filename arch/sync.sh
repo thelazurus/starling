@@ -65,7 +65,7 @@ fi
 for u in starling-voxtype.service starling-crash-watch.service starling-skills.service starling-first-run.service; do
   [[ -f "$REPO/system/usr/lib/systemd/user/$u" ]] && install -m644 "$REPO/system/usr/lib/systemd/user/$u" "/usr/lib/systemd/user/$u"
 done
-systemctl --global enable starling-voxtype.service starling-crash-watch.service starling-skills.service starling-first-run.service 2>/dev/null || true
+systemctl --global enable dms.service dsearch.service starling-voxtype.service starling-crash-watch.service starling-skills.service starling-first-run.service 2>/dev/null || true
 
 # 6. Plymouth Starling theme (BGRT maker logo + spinner + Starling watermark)
 if [[ -d /usr/share/plymouth/themes/bgrt && -d /usr/share/plymouth/themes/spinner ]]; then
