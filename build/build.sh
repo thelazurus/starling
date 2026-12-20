@@ -38,7 +38,9 @@ bash /tmp/build/rebrand.sh
 install -m644 /tmp/build/themes.py /usr/share/starling/themes.py
 python3 /usr/share/starling/themes.py /usr/share/starling/palettes /usr/share/starling/themes
 zd=/usr/share/starling/base/zdots/dot_config
-mkdir -p "$zd/starling"; echo "# no theme: Dux picks the terminal colours" > "$zd/starling/foot-colors.ini"
+mkdir -p "$zd/starling"
+cp /usr/share/starling/themes/starling/foot.ini "$zd/starling/foot-colors.ini"
+echo starling > "$zd/starling/theme"
 sed -i '\#^include=.*/foot/dank-colors.ini$#a include={{.chezmoi.homeDir}}/.config/starling/foot-colors.ini' "$zd/foot/foot.ini.tmpl"
 grep -c '^include=' "$zd/foot/foot.ini.tmpl" | grep -qx 2
 
@@ -56,7 +58,14 @@ gtk-update-icon-cache -f /usr/share/icons/hicolor || true
 zd=/usr/share/starling/base/zdots/dot_config
 sed -i '/Mod+Space hotkey-overlay-title="Application Launcher"/,/^    }/d' "$zd/niri/dms/binds.kdl"; ! grep -q 'Mod+Space' "$zd/niri/dms/binds.kdl"
 jq -n '{starling:{enabled:true},starlingIndicators:{enabled:true},starlingSpacer:{enabled:true},elsewhen:{enabled:true}}' > "$zd/DankMaterialShell/plugin_settings.json"
+# New accounts shouldn't get Dux's "What's New" modal behind our first-run browser picker
+dms_mm=$(rpm -q dms --qf '%{version}' | grep -oE '^[0-9]+\.[0-9]+')
+printf '%s\n' "$dms_mm" > "$zd/DankMaterialShell/dot_changelog-$dms_mm"
+printf '1\n' > "$zd/DankMaterialShell/dot_firstlaunch"
 jq '
+  .currentThemeCategory = "custom" |
+  .customThemeFile = "/usr/share/starling/themes/starling/theme.json" |
+  .currentThemeName = "custom" |
   .weatherEnabled = true | .useAutoLocation = true |
   .barConfigs[0].noBackground = true |
   .barConfigs[0].centerWidgets |= [
@@ -69,7 +78,7 @@ jq '
   .barConfigs[0].rightWidgets |= ([{id:"starling",enabled:true},{id:"elsewhen",pluginId:"elsewhen",enabled:true}] + .) |
   .dockConfigs[0] |= (.enabled=true | .smartAutoHide=true | .launcherEnabled=true | .launcherLogoMode="os" | .spacing=8 | .itemSpacing=8 | .margin=8)
 ' "$zd/DankMaterialShell/settings.json" > "$work/settings.json"
-jq -e '.weatherEnabled and .useAutoLocation and .barConfigs[0].noBackground and (.barConfigs[0].centerWidgets|map(.id)==["music","starlingIndicators","clock","weather","starlingSpacer"]) and .barConfigs[0].rightWidgets[0].id=="starling" and .barConfigs[0].rightWidgets[1].id=="elsewhen" and .dockConfigs[0].enabled' "$work/settings.json"
+jq -e '.currentThemeCategory=="custom" and .currentThemeName=="custom" and .customThemeFile=="/usr/share/starling/themes/starling/theme.json" and .weatherEnabled and .useAutoLocation and .barConfigs[0].noBackground and (.barConfigs[0].centerWidgets|map(.id)==["music","starlingIndicators","clock","weather","starlingSpacer"]) and .barConfigs[0].rightWidgets[0].id=="starling" and .barConfigs[0].rightWidgets[1].id=="elsewhen" and .dockConfigs[0].enabled' "$work/settings.json"
 install -m644 "$work/settings.json" "$zd/DankMaterialShell/settings.json"
 
 # One typeface for the bar, menus and terminal, like Omarchy; apps keep their normal font
