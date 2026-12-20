@@ -1,0 +1,5 @@
+# The live USB: a finished Starling plus Fedora's installer. Built by ../make-iso.sh, never published as an image.
+ARG BASE=localhost/starling:dev
+FROM ${BASE}
+COPY files/ /
+RUN --mount=type=bind,source=build.sh,target=/tmp/build.sh,z bash /tmp/build.sh

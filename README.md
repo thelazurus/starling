@@ -20,10 +20,14 @@ A Fedora image-based desktop: niri + Dux Shell, with an Omarchy-like layer on to
 | `themes/` | palettes, in Omarchy's format |
 | `vm/`, `make-vm.sh` | test VM only (weak password): never publish that image |
 | `make-usb.sh` | installs the published image onto a USB stick (or an image for one): keeps changes, updates itself, grows to fill the stick |
+| `iso/`, `make-iso.sh` | the installer: a live USB with Fedora's Anaconda. `make-iso.sh` turns a finished image into an ISO (with [Titanoboa](https://github.com/ublue-os/titanoboa), pinned) that installs without internet |
+| `branding/watermark.sh` | draws the small logo at the bottom of the boot screen |
 | `build-local.sh` | build `localhost/starling:dev` |
 
 Maintenance: refresh the base (`podman pull ghcr.io/zirconium-dev/zirconium:latest`), rebuild, test in the VM. The build stops if the base
 changes something Starling relies on. Workaround to remove one day: the `boot.automount` mask (see `build.sh`).
+
+Working on this? Start with [HANDOFF.md](HANDOFF.md).
 
 ## Automatic builds
 

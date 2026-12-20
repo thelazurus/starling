@@ -4,12 +4,11 @@
 set -euxo pipefail
 src=/tmp/boot t=/usr/share/plymouth/themes
 mkdir "$t/starling"; cp "$t"/spinner/*.png "$t/starling/"; install -m644 "$src/watermark.png" "$t/starling/watermark.png"
-# Based on Plymouth's own spinner theme: bird above, spinner (or the disk password box) below, no maker's logo
-sed -e '/^Name\[/d' -e 's/^Name=.*/Name=Starling/' -e 's/^Description=.*/Description=The Starling boot screen/' \
-  -e "s#^ImageDir=.*#ImageDir=$t/starling#" -e 's/^DialogVerticalAlignment=.*/DialogVerticalAlignment=.75/' -e 's/^VerticalAlignment=.*/VerticalAlignment=.75/' \
-  -e 's/^WatermarkVerticalAlignment=.*/WatermarkVerticalAlignment=.4/' -e 's/^Background\(Start\|End\)Color=.*/Background\1Color=0x11131c/' \
-  -e 's/^ProgressBarForegroundColor=.*/ProgressBarForegroundColor=0x2fb5a0/' "$t/spinner/spinner.plymouth" > "$t/starling/starling.plymouth"
-grep -q '^BackgroundStartColor=0x11131c' "$t/starling/starling.plymouth"; grep -q '^VerticalAlignment=.75' "$t/starling/starling.plymouth"
+# Fedora's own theme: the computer maker's logo (from the firmware, BGRT), a spinner, and our small logo at the bottom.
+# Without a maker's logo it is just the spinner and ours. The disk password box clears the maker's logo.
+sed -e '/^Name\[/d' -e 's/^Name=.*/Name=Starling/' -e 's/^Description=.*/Description=The maker'"'"'s logo, a spinner and Starling/' \
+  -e "s#^ImageDir=.*#ImageDir=$t/starling#" "$t/bgrt/bgrt.plymouth" > "$t/starling/starling.plymouth"
+grep -q "^ImageDir=$t/starling$" "$t/starling/starling.plymouth"; [[ $(grep -c '^UseFirmwareBackground=true' "$t/starling/starling.plymouth") -ge 3 ]]
 sed -i 's/^Theme=.*/Theme=starling/' /usr/share/plymouth/plymouthd.defaults
 [[ $(plymouth-set-default-theme) == starling ]]
 install -m644 "$src/watermark.png" "$t/spinner/watermark.png"

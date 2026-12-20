@@ -1,0 +1,7 @@
+[Unit]
+Description=Install the default apps shortly after starting
+[Timer]
+OnBootSec=1min
+AccuracySec=5s
+[Install]
+WantedBy=timers.target

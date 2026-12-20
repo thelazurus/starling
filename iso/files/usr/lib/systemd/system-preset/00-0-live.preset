@@ -1,0 +1,8 @@
+enable livesys.service
+enable livesys-late.service
+enable var-tmp.mount
+disable uupd.timer
+disable flatpak-preinstall.timer
+disable flatpak-preinstall.service
+disable systemd-firstboot.service
+disable bootloader-update.service

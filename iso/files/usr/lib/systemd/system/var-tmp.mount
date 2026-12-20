@@ -1,0 +1,9 @@
+[Unit]
+Description=Room for the installer's temporary files on the live system
+[Mount]
+What=tmpfs
+Where=/var/tmp
+Type=tmpfs
+Options=size=50%%,nr_inodes=1m
+[Install]
+WantedBy=local-fs.target

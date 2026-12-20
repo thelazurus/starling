@@ -46,6 +46,9 @@ grep -c '^include=' "$zd/foot/foot.ini.tmpl" | grep -qx 2
 # a staged update is silently lost at shutdown. Drop this once ostree #3690 is in the base.
 ln -s /dev/null /usr/lib/systemd/system/boot.automount
 
+# The default apps download in the background: as part of the boot, a slow Flathub kept it "starting" for 40 minutes
+systemctl disable flatpak-preinstall.service; systemctl enable flatpak-preinstall.timer
+
 systemctl --global enable starling-voxtype.service starling-crash-watch.service starling-skills.service starling-first-run.service
 gtk-update-icon-cache -f /usr/share/icons/hicolor || true
 

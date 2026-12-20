@@ -1,0 +1,10 @@
+label: Starling
+grub2:
+  timeout: 5
+  entries:
+    - name: "Try or install Starling"
+      linux: "/images/pxeboot/vmlinuz quiet rhgb root=live:CDLABEL=Starling enforcing=0 rd.live.image"
+      initrd: "/images/pxeboot/initrd.img"
+    - name: "Try or install Starling (basic graphics)"
+      linux: "/images/pxeboot/vmlinuz quiet rhgb root=live:CDLABEL=Starling enforcing=0 rd.live.image nomodeset"
+      initrd: "/images/pxeboot/initrd.img"

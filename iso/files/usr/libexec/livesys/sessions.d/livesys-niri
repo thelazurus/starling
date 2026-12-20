@@ -1,0 +1,14 @@
+#!/bin/sh
+# livesys runs this on the live USB: sign "liveuser" in without asking
+cat > /etc/greetd/config.toml <<'T'
+[terminal]
+vt = 1
+[default_session]
+command = "/usr/libexec/starling-live-session"
+user = "liveuser"
+[initial_session]
+command = "/usr/libexec/starling-live-session"
+user = "liveuser"
+T
+systemctl restart --no-block greetd
+chown -R liveuser:liveuser /home/liveuser/

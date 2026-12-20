@@ -1,0 +1,3 @@
+# A timer starts it instead, so a slow download never holds up the boot
+disable flatpak-preinstall.service
+enable flatpak-preinstall.timer
