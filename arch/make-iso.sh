@@ -266,7 +266,7 @@ GREETD
       -e "s/^iso_name=.*/iso_name=\"Starling\"/" \
       -e "s/^iso_label=.*/iso_label=\"STARLING_LIVE\"/" \
       -e "s/^iso_publisher=.*/iso_publisher=\"Starling\"/" \
-      -e "s/^iso_application=.*/iso_application=\"Starling Linux Live & Installer\"/" \
+      -e "s/^iso_application=.*/iso_application=\"Starling Linux Live Installer\"/" \
       /tmp/profile/profiledef.sh
 
     {
