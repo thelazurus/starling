@@ -144,6 +144,13 @@ pcall(require, "dms.cursor")
 hl.layer_rule({ match = { namespace = "^(quickshell)$" }, no_anim = true })
 hl.layer_rule({ match = { namespace = "^dms:.*" }, no_anim = true })
 
+-- Moderate window rounding (8px instead of DMS default 16px) so Firefox/GTK tooltips don't clip
+hl.config({
+    decoration = {
+        rounding = 8,
+    },
+})
+
 --------------------------------
 ---- WINDOWS AND WORKSPACES ----
 --------------------------------
