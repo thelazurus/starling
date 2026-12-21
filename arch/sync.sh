@@ -29,11 +29,12 @@ for p in /etc/xdg/quickshell/dms-plugins/*/plugin.json; do
   jq -e . "$p" >/dev/null
 done
 
-# 3. Shared Starling assets, niri configs, menu, skills, licenses, icons
-install -d "$SHARE/palettes" "$SHARE/niri" "$SHARE/skills" "$SHARE/licenses" "$SHARE/keys"
+# 3. Shared Starling assets, niri/hypr configs, menu, skills, licenses, icons
+install -d "$SHARE/palettes" "$SHARE/niri" "$SHARE/hypr" "$SHARE/skills" "$SHARE/licenses" "$SHARE/keys"
 cp -a "$REPO"/system/usr/share/starling/. "$SHARE/"
 cp -a "$REPO"/themes/. "$SHARE/palettes/"
 install -m644 "$REPO/arch/niri/base.kdl" "$SHARE/niri/base.kdl"
+install -m644 "$REPO/arch/hypr/base.lua" "$SHARE/hypr/base.lua"
 install -m644 "$REPO/build/themes.py" "$SHARE/themes.py"
 python3 "$SHARE/themes.py" "$SHARE/palettes" "$SHARE/themes"
 
@@ -52,10 +53,11 @@ install -m644 -t /usr/share/icons/hicolor/256x256/apps "$SHARE"/agents/icons/*.p
 rm -rf "$SHARE/agents/icons"
 gtk-update-icon-cache -f /usr/share/icons/hicolor >/dev/null 2>&1 || true
 
-# 5. System configs: /etc/niri/local.kdl (don't overwrite user edits), xdg-terminals, profile.d, fontconfig, systemd user units
-install -d /etc/niri /etc/xdg /etc/profile.d /etc/fonts/conf.d /usr/lib/systemd/user
+# 5. System configs: /etc/niri/local.kdl (don't overwrite user edits), xdg-terminals, profile.d, environment.d, fontconfig, systemd user units
+install -d /etc/niri /etc/xdg /etc/profile.d /etc/environment.d /etc/fonts/conf.d /usr/lib/systemd/user
 [[ -e /etc/niri/local.kdl ]] || install -m644 "$REPO/system/etc/niri/local.kdl" /etc/niri/local.kdl
 printf 'foot.desktop\n' > /etc/xdg/xdg-terminals.list
+printf 'ELECTRON_OZONE_PLATFORM_HINT=auto\n' > /etc/environment.d/10-starling-wayland.conf
 install -m644 "$REPO/system/etc/profile.d/starling-agents.sh" /etc/profile.d/starling-agents.sh
 if [[ -f "$REPO/system/usr/share/fontconfig/conf.avail/45-starling.conf" ]]; then
   install -Dm644 "$REPO/system/usr/share/fontconfig/conf.avail/45-starling.conf" /usr/share/fontconfig/conf.avail/45-starling.conf
@@ -82,19 +84,37 @@ fi
 
 # 7. greetd (Dux greeter if installed, else tuigreet fallback) + Starling login theme cache
 install -d /etc/greetd
+def_comp=$(cat /etc/starling/default-compositor 2>/dev/null || echo "niri")
+greeter_cmd="niri"
+default_desktop="niri.desktop"
+if [[ $def_comp == hyprland ]] && command -v Hyprland >/dev/null 2>&1; then
+  greeter_cmd="hyprland"
+  default_desktop="hyprland.desktop"
+fi
 if command -v dms-greeter >/dev/null 2>&1; then
-  cat > /etc/greetd/config.toml <<'GREETD'
+  cat > /etc/greetd/config.toml <<GREETD
 [terminal]
 vt = 1
 
 [default_session]
-command = "/usr/bin/dms-greeter --command niri --cache-dir /var/cache/dms-greeter"
+command = "/usr/bin/dms-greeter --command ${greeter_cmd} --cache-dir /var/cache/dms-greeter"
 user = "greeter"
 GREETD
   if getent group greeter >/dev/null 2>&1; then
-    install -d -o greeter -g greeter -m 2770 /var/cache/dms-greeter
+    install -d -o greeter -g greeter -m 2770 /var/cache/dms-greeter /var/cache/dms-greeter/.local /var/cache/dms-greeter/.local/state
     [[ -f /var/cache/dms-greeter/settings.json ]] || install -o greeter -g greeter -m 660 "$REPO/arch/dms/settings.json" /var/cache/dms-greeter/settings.json
     [[ -f /var/cache/dms-greeter/session.json ]] || install -o greeter -g greeter -m 660 "$REPO/arch/dms/session.json" /var/cache/dms-greeter/session.json
+    if [[ ! -f /var/cache/dms-greeter/.local/state/memory.json ]]; then
+      cat > /var/cache/dms-greeter/.local/state/memory.json <<MEM
+{
+  "lastSessionId": "/usr/share/wayland-sessions/${default_desktop}",
+  "lastSessionDesktopId": "${default_desktop}"
+}
+MEM
+      chown greeter:greeter /var/cache/dms-greeter/.local/state/memory.json
+      chmod 660 /var/cache/dms-greeter/.local/state/memory.json
+      ln -sf /var/cache/dms-greeter/.local/state/memory.json /var/cache/dms-greeter/memory.json
+    fi
   fi
 elif command -v tuigreet >/dev/null 2>&1 && [[ ! -f /etc/greetd/config.toml ]]; then
   cat > /etc/greetd/config.toml <<'GREETD'
@@ -124,7 +144,7 @@ dms_mm=$(pacman -Q dux-shell 2>/dev/null | awk '{print $2}' | grep -oE '^[0-9]+\
 
 seed_home() {
   local home=$1 owner=$2
-  install -d "$home/.config/niri/dms" "$home/.config/foot" "$home/.config/starling" \
+  install -d "$home/.config/niri/dms" "$home/.config/hypr/dms" "$home/.config/foot" "$home/.config/starling" \
     "$home/.config/dms" "$home/.config/dgop" "$home/.config/gtk-3.0" "$home/.config/gtk-4.0" \
     "$home/.local/state/dms" "$home/.local/share/color-schemes"
   if [[ ! -f "$home/.config/niri/config.kdl" ]]; then
@@ -134,6 +154,13 @@ include "/usr/share/starling/niri/base.kdl"
 include optional=true "dms/colors.kdl"
 include optional=true "local.kdl"
 NIRI
+  fi
+  if [[ ! -f "$home/.config/hypr/hyprland.lua" ]]; then
+    cat > "$home/.config/hypr/hyprland.lua" <<'HYPR'
+-- Starling Hyprland entrypoint — put your own tweaks in ~/.config/hypr/local.lua
+dofile("/usr/share/starling/hypr/base.lua")
+pcall(require, "local")
+HYPR
   fi
   if [[ ! -f "$home/.config/foot/foot.ini" ]]; then
     cat > "$home/.config/foot/foot.ini" <<'FOOT'

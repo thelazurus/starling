@@ -49,6 +49,9 @@ for p in "\${pkgs[@]}"; do
     continue
   fi
   git clone --depth 1 "https://aur.archlinux.org/\$p.git" "/tmp/aur-build/\$p"
+  if [[ \$p == calamares ]]; then
+    sed -i "/packagechooser/d" "/tmp/aur-build/\$p/PKGBUILD"
+  fi
   if [[ \$p == limine-* ]]; then
     (cd "/tmp/aur-build/\$p" && SRCDEST=/tmp/aur-src makepkg --noconfirm --nodeps --skippgpcheck --clean)
   else
@@ -86,12 +89,13 @@ LOCALREPO
       "$ai/usr/share/starling/repo/aur-repo" \
       "$ai/usr/share/starling/palettes" \
       "$ai/usr/share/starling/niri" \
+      "$ai/usr/share/starling/hypr" \
       "$ai/usr/share/starling/skills" \
       "$ai/usr/share/starling/licenses" \
       "$ai/usr/share/starling/keys" \
       "$ai/usr/bin" "$ai/usr/libexec" "$ai/usr/local/bin" \
       "$ai/etc/xdg/quickshell/dms-plugins" \
-      "$ai/etc/niri" "$ai/etc/profile.d" "$ai/etc/fonts/conf.d" \
+      "$ai/etc/niri" "$ai/etc/profile.d" "$ai/etc/environment.d" "$ai/etc/fonts/conf.d" \
       "$ai/etc/greetd" "$ai/etc/calamares" "$ai/etc/sudoers.d" \
       "$ai/etc/tmpfiles.d" "$ai/etc/sysusers.d" "$ai/etc/pacman.d" \
       "$ai/usr/lib/systemd/user" \
@@ -117,6 +121,7 @@ LOCALREPO
     cp -a /src/system/usr/share/starling/. "$ai/usr/share/starling/"
     cp -a /src/themes/. "$ai/usr/share/starling/palettes/"
     install -m644 /src/arch/niri/base.kdl "$ai/usr/share/starling/niri/base.kdl"
+    install -m644 /src/arch/hypr/base.lua "$ai/usr/share/starling/hypr/base.lua"
     install -m644 /src/build/themes.py "$ai/usr/share/starling/themes.py"
     python3 /src/build/themes.py "$ai/usr/share/starling/palettes" "$ai/usr/share/starling/themes"
 
@@ -132,6 +137,7 @@ LOCALREPO
 
     install -m644 /src/system/etc/niri/local.kdl "$ai/etc/niri/local.kdl"
     printf "foot.desktop\n" > "$ai/etc/xdg/xdg-terminals.list"
+    printf "ELECTRON_OZONE_PLATFORM_HINT=auto\n" > "$ai/etc/environment.d/10-starling-wayland.conf"
     install -m644 /src/system/etc/profile.d/starling-agents.sh "$ai/etc/profile.d/starling-agents.sh"
     if [[ -f /src/system/usr/share/fontconfig/conf.avail/45-starling.conf ]]; then
       install -Dm644 /src/system/usr/share/fontconfig/conf.avail/45-starling.conf "$ai/usr/share/fontconfig/conf.avail/45-starling.conf"

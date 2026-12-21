@@ -20,7 +20,7 @@
       "innerPadding": 4,
       "leftWidgets": [
         { "id": "launcherButton", "enabled": true, "launcherLogoMode": "os" },
-        { "id": "workspaceSwitcher", "enabled": true },
+        { "id": "workspaceSwitcher", "enabled": true, "showWorkspaceIndex": true, "showWorkspacePadding": true, "workspacePaddingCount": 5 },
         { "id": "focusedWindow", "enabled": true, "focusedWindowShowIcon": true, "focusedWindowSize": 1, "focusedWindowShowAppName": true },
         { "id": "music", "enabled": true, "mediaSize": 1, "mediaAdaptiveWidthEnabled": true, "audioScrollMode": "volume", "mediaStyle": "controls" }
       ],

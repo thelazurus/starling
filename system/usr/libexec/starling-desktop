@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""starling desktop: a separate desktop for agents, a second niri inside a window on your last workspace.
+"""starling desktop: a separate desktop for agents, a nested niri inside a window.
 
+Works on both Niri (moved to workspace 255) and Hyprland (moved to special:agent-desktop).
 Its apps have their own pointer, keyboard focus, clipboard and D-Bus session, so an agent can work in them without
 taking yours. It keeps input apart, not access: programs in it still run as you.
 Every command acts on that desktop only, and fails if it isn't running. None can reach your own screen.
@@ -33,14 +34,52 @@ def niri(sock, *args, js=True):
     if r.returncode: raise Problem(r.stderr.strip() or "niri didn't answer")
     return json.loads(r.stdout) if js and r.stdout.strip() else None
 
-def own_socket():
+def hypr_sig():
+    s = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE", "")
+    if s and (RUN / "hypr" / s).is_dir(): return s
+    d = RUN / "hypr"
+    if d.is_dir():
+        cands = sorted((p for p in d.iterdir() if p.is_dir()), key=lambda p: p.stat().st_mtime, reverse=True)
+        for p in cands:
+            if (p / ".socket.sock").exists(): return p.name
+    return ""
+
+def hypr(*args, js=True):
+    sig = hypr_sig()
+    if not sig: raise Problem("Your Hyprland session isn't running")
+    r = sh(["hyprctl", *(["-j"] if js else []), *args], {**os.environ, "HYPRLAND_INSTANCE_SIGNATURE": sig})
+    if r.returncode: raise Problem(r.stderr.strip() or "hyprctl didn't answer")
+    return json.loads(r.stdout) if js and r.stdout.strip() else None
+
+def own_niri_socket():
     """Your niri's socket: never the agent desktop's."""
     s = os.environ.get("NIRI_SOCKET", "")
     if s and Path(s).exists() and "STARLING_AGENT_DESKTOP" not in os.environ: return s
     agent = (load() or {}).get("socket")
     found = [p for p in sorted(RUN.glob("niri.*.sock")) if str(p) != agent]
-    if not found: raise Problem("Your niri session isn't running")
-    return str(found[0])
+    return str(found[0]) if found else ""
+
+def host_compositor():
+    if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE") and hypr_sig(): return "hyprland"
+    if own_niri_socket(): return "niri"
+    if hypr_sig(): return "hyprland"
+    raise Problem("Neither niri nor Hyprland session is running")
+
+def host_wayland_display(host):
+    if host == "niri":
+        return Path(own_niri_socket()).name.split(".")[1]
+    if os.environ.get("WAYLAND_DISPLAY") and (RUN / os.environ["WAYLAND_DISPLAY"]).exists():
+        return os.environ["WAYLAND_DISPLAY"]
+    try:
+        sig = hypr_sig()
+        for inst in hypr("instances"):
+            if inst.get("instance") == sig and inst.get("wl_socket"):
+                return inst["wl_socket"]
+    except Problem:
+        pass
+    found = sorted(p.name for p in RUN.glob("wayland-*") if not p.name.endswith(".lock"))
+    if found: return found[0]
+    raise Problem("Couldn't find your Wayland display socket")
 
 def load():
     """The running agent desktop, or None. Checks the process really is ours."""
@@ -58,6 +97,7 @@ def need():
 def env_for(st):
     e = {**os.environ, "NIRI_SOCKET": st["socket"], "WAYLAND_DISPLAY": st["display"], "STARLING_AGENT_DESKTOP": "1"}
     e.pop("DISPLAY", None)
+    e.pop("HYPRLAND_INSTANCE_SIGNATURE", None)
     if st.get("bus"): e["DBUS_SESSION_BUS_ADDRESS"] = st["bus"]
     return e
 
@@ -71,9 +111,17 @@ def wait(test, seconds, what):
 
 def start():
     if load(): return print("Already running")
-    host = own_socket(); display = Path(host).name.split(".")[1]
-    before = {str(p) for p in RUN.glob("niri.*.sock")}; seen = {w["id"] for w in niri(host, "windows")}
-    e = {**os.environ, "NIRI_SOCKET": host, "WAYLAND_DISPLAY": display, "STARLING_AGENT_DESKTOP": "1"}
+    host = host_compositor()
+    display = host_wayland_display(host)
+    before = {str(p) for p in RUN.glob("niri.*.sock")}
+    e = {**os.environ, "WAYLAND_DISPLAY": display, "STARLING_AGENT_DESKTOP": "1"}
+    e.pop("NIRI_SOCKET", None)
+    if host == "niri":
+        nsock = own_niri_socket()
+        seen = {w["id"] for w in niri(nsock, "windows")}
+        e["NIRI_SOCKET"] = nsock
+    else:
+        seen = {c["address"] for c in hypr("clients")}
     with open(RUN / "starling-desktop.log", "w") as log:
         subprocess.Popen(["systemd-run", "--user", "--scope", "--quiet", "--collect", "--slice=app.slice", "dbus-run-session", "--", "niri", "-c", CONFIG],
                          env=e, stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True)
@@ -81,9 +129,14 @@ def start():
                 f"The agent desktop didn't start. See {RUN}/starling-desktop.log")
     _, disp, pid, _ = Path(sock).name.split(".")
     penv = dict(x.split("=", 1) for x in Path(f"/proc/{pid}/environ").read_bytes().decode(errors="replace").split("\0") if "=" in x)
-    win = wait(lambda: next((w for w in niri(host, "windows") if w["id"] not in seen and w.get("pid") == int(pid)), None), 10, "Its window didn't open")
-    STATE.write_text(json.dumps({"pid": int(pid), "socket": sock, "display": disp, "bus": penv.get("DBUS_SESSION_BUS_ADDRESS", ""), "window": win["id"]}))
-    niri(host, "action", "move-window-to-workspace", "--window-id", str(win["id"]), "--focus", "false", "255", js=False)
+    if host == "niri":
+        win = wait(lambda: next((w for w in niri(nsock, "windows") if w["id"] not in seen and w.get("pid") == int(pid)), None), 10, "Its window didn't open")
+        STATE.write_text(json.dumps({"host": "niri", "pid": int(pid), "socket": sock, "display": disp, "bus": penv.get("DBUS_SESSION_BUS_ADDRESS", ""), "window": win["id"]}))
+        niri(nsock, "action", "move-window-to-workspace", "--window-id", str(win["id"]), "--focus", "false", "255", js=False)
+    else:
+        win = wait(lambda: next((c for c in hypr("clients") if c["address"] not in seen and c.get("pid") == int(pid)), None), 10, "Its window didn't open")
+        STATE.write_text(json.dumps({"host": "hyprland", "pid": int(pid), "socket": sock, "display": disp, "bus": penv.get("DBUS_SESSION_BUS_ADDRESS", ""), "window": win["address"]}))
+        hypr("dispatch", f'hl.dsp.window.move({{ workspace = "special:agent-desktop", silent = true, window = "address:{win["address"]}" }})', js=False)
     wait(lambda: niri(sock, "outputs"), 5, "It has no screen")
     print("The agent desktop is running. See it with Super+Shift+U or: starling desktop show")
 
@@ -95,10 +148,16 @@ def stop():
     STATE.unlink(missing_ok=True); print("Stopped")
 
 def show():
-    st = need(); host = own_socket()
-    here = next((w for w in niri(host, "windows") if w["id"] == st["window"]), None)
-    if here and here.get("is_focused"): niri(host, "action", "focus-workspace-previous", js=False)
-    else: niri(host, "action", "focus-window", "--id", str(st["window"]), js=False)
+    st = need()
+    host = st.get("host") or host_compositor()
+    if host == "hyprland":
+        hypr("dispatch", 'hl.dsp.workspace.toggle_special("agent-desktop")', js=False)
+    else:
+        nsock = own_niri_socket()
+        if not nsock: raise Problem("Your niri session isn't running")
+        here = next((w for w in niri(nsock, "windows") if w["id"] == st["window"]), None)
+        if here and here.get("is_focused"): niri(nsock, "action", "focus-workspace-previous", js=False)
+        else: niri(nsock, "action", "focus-window", "--id", str(st["window"]), js=False)
 
 def size(st):
     o = next(iter(niri(st["socket"], "outputs").values()))["logical"]

@@ -124,6 +124,12 @@ if ((${#limine_pkgs[@]})); then
   rm -rf "$REPO/aur-repo"
 fi
 
+# 6b. Apply installer compositor selection (niri | hyprland | both)
+COMP=$(cat /etc/starling/default-compositor 2>/dev/null || echo "niri")
+if [[ $COMP == niri ]]; then
+  pacman -Rns --noconfirm hyprland xdg-desktop-portal-hyprland 2>/dev/null || true
+fi
+
 # 7. Apply Starling overlay (CLIs, plugins, themes, Plymouth, clean greetd without live autologin, locale-aware DMS defaults)
 "$REPO/arch/sync.sh"
 

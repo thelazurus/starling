@@ -42,13 +42,14 @@ if [[ $UNATTENDED == 1 ]]; then
   LUKSPASS=${STARLING_LUKS_PASS:-}
   INSTALL_AUR=${STARLING_INSTALL_AUR:-1}
   ENABLE_SSH=${STARLING_ENABLE_SSH:-0}
+  COMPOSITOR=${STARLING_COMPOSITOR:-niri}
   EXTRA_PKGS=${STARLING_EXTRA_PKGS:-}
 else
   clear || true
   cat <<'BANNER'
 ========================================
   Starling (Arch Linux) Installer
-  Btrfs + Snapper + Limine + niri + DMS
+  Btrfs + Snapper + Limine + DMS
 ========================================
 BANNER
   echo "Available disks:"
@@ -61,6 +62,11 @@ BANNER
   USERNAME=$(ask "Username")
   [[ -n $USERNAME ]] || { echo "Username is required." >&2; exit 1; }
   USERPASS=$(ask_secret "Password for $USERNAME")
+  COMPOSITOR=$(ask "Desktop compositor (niri / hyprland / both)" "niri")
+  case $COMPOSITOR in
+    niri|hyprland|both) ;;
+    *) echo "Invalid compositor: $COMPOSITOR (choose niri, hyprland, or both)" >&2; exit 1 ;;
+  esac
   read -rp "Encrypt disk with LUKS2? [Y/n] " enc </dev/tty
   if [[ -z $enc || $enc == [yY]* ]]; then
     ENCRYPT=1
@@ -74,9 +80,10 @@ BANNER
   EXTRA_PKGS=${STARLING_EXTRA_PKGS:-}
   echo
   echo "WARNING: ALL DATA ON $DISK WILL BE ERASED!"
-  echo "  Disk:     $DISK (encrypt=$ENCRYPT)"
-  echo "  Host:     $HOSTNAME ($TIMEZONE)"
-  echo "  User:     $USERNAME (sudo/wheel)"
+  echo "  Disk:       $DISK (encrypt=$ENCRYPT)"
+  echo "  Host:       $HOSTNAME ($TIMEZONE)"
+  echo "  User:       $USERNAME (sudo/wheel)"
+  echo "  Compositor: $COMPOSITOR"
   read -rp "Type YES to erase $DISK and install Starling: " confirm </dev/tty
   [[ $confirm == YES ]] || { echo "Aborted."; exit 1; }
 fi
@@ -129,7 +136,11 @@ mount -o umask=0077 "$EFI_PART" /mnt/boot
 
 echo "==> Installing Arch base + Starling packages via pacstrap..."
 sed -i 's/^#ParallelDownloads.*/ParallelDownloads = 10/' /etc/pacman.conf
-mapfile -t PKGS < <(grep -vE '^\s*(#|$)' "$REPO/arch/packages.txt")
+if [[ $COMPOSITOR == niri ]]; then
+  mapfile -t PKGS < <(grep -vE '^\s*(#|$)|^(hyprland|xdg-desktop-portal-hyprland)$' "$REPO/arch/packages.txt")
+else
+  mapfile -t PKGS < <(grep -vE '^\s*(#|$)' "$REPO/arch/packages.txt")
+fi
 if [[ -n $EXTRA_PKGS ]]; then
   # shellcheck disable=SC2206
   PKGS+=($EXTRA_PKGS)
@@ -158,7 +169,7 @@ echo "==> Configuring installed system in arch-chroot..."
 arch-chroot /mnt env \
   HOSTNAME="$HOSTNAME" TIMEZONE="$TIMEZONE" USERNAME="$USERNAME" \
   KCMD="$KCMD" MKINIT_HOOKS="$MKINIT_HOOKS" EFI_PART="$EFI_PART" DISK="$DISK" \
-  INSTALL_AUR="$INSTALL_AUR" ENABLE_SSH="$ENABLE_SSH" \
+  INSTALL_AUR="$INSTALL_AUR" ENABLE_SSH="$ENABLE_SSH" COMPOSITOR="$COMPOSITOR" \
   bash -s <<'CHROOT'
 set -euo pipefail
 
@@ -239,6 +250,10 @@ if [[ $INSTALL_AUR == 1 ]]; then
     rm -f /etc/sudoers.d/99-starling-install-tmp
   fi
 fi
+
+# Record compositor choice before sync.sh configures greetd/greeter defaults
+install -d /etc/starling
+printf '%s\n' "$COMPOSITOR" > /etc/starling/default-compositor
 
 # Apply Starling overlay, plugins, themes, agents, Elsewhen, Plymouth, greetd, /etc/os-release, user defaults
 /usr/share/starling/repo/arch/sync.sh

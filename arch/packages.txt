@@ -29,8 +29,10 @@ vulkan-intel
 intel-media-driver
 vulkan-radeon
 
-# Desktop: niri + Dux Shell (DMS) + greetd + fonts
+# Desktop: niri + optional Hyprland + Dux Shell (DMS) + greetd + fonts
 niri
+hyprland
+xdg-desktop-portal-hyprland
 dux-shell
 dux-gop
 matugen

@@ -68,6 +68,12 @@ webapp() {
 windows() { niri msg -j windows | jq -r '.[].id' | sort; }
 drop() {
   local name=$1 out before id="" end
+  if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]] || { [[ -z ${NIRI_SOCKET:-} ]] && command -v hyprctl >/dev/null 2>&1 && hyprctl instances >/dev/null 2>&1; }; then
+    case $name in
+      console) exec hyprctl dispatch 'hl.dsp.workspace.toggle_special("console")' >/dev/null ;;
+      *) die "No drop-down called $name" ;;
+    esac
+  fi
   out=$(dms ipc call scratchpad toggle "$name")
   [[ $out == *EMPTY* ]] || return 0
   before=$(windows)
@@ -121,7 +127,11 @@ theme() {
   echo "Theme: $t (new terminals use it too)"
 }
 wallpaper_for() { local w; w=$(cat "$conf/wallpapers/$1" 2>/dev/null) || return 0; [[ -f $w ]] && dms ipc call wallpaper set "$w" >/dev/null; return 0; }
-applied() { grep -qi "active-color *\"$1\"" "${conf%/starling}/niri/dms/colors.kdl"; }
+applied() {
+  local hex=${1#\#}
+  grep -qi "active-color *\"$1\"" "${conf%/starling}/niri/dms/colors.kdl" 2>/dev/null \
+    || grep -qi "active_border *= *\"rgb($hex)\"" "${conf%/starling}/hypr/dms/colors.lua" 2>/dev/null
+}
 
 # --- agents: the commands behind the agents panel (/usr/share/starling/agents/bin)
 run() { /usr/libexec/starling-run "$@"; }

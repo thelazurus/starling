@@ -9,6 +9,13 @@ debug {
     honor-xdg-activation-with-invalid-serial
 }
 
+// 5 persistent workspaces (shown 1..5 in the numbered DMS bar switcher)
+workspace "1"
+workspace "2"
+workspace "3"
+workspace "4"
+workspace "5"
+
 layer-rule {
     match namespace="quickshell"
     place-within-backdrop true

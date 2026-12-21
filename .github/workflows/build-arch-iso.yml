@@ -55,12 +55,13 @@ jobs:
             printf "Server = https://geo.mirror.pkgbuild.com/\$repo/os/\$arch\nServer = https://mirror.rackspace.com/archlinux/\$repo/os/\$arch\n" > /etc/pacman.d/mirrorlist
             sed -i "s/^#ParallelDownloads.*/ParallelDownloads = 10/" /etc/pacman.conf
             pacman -Syu --noconfirm --needed \
-              niri dux-shell dux-gop matugen jq python git cage foot fastfetch \
+              niri dux-shell dux-gop matugen jq python git cage foot fastfetch lua \
               xdg-desktop-portal-gnome xdg-desktop-portal-gtk pipewire-jack \
               plymouth sbctl fprintd libnotify ttf-jetbrains-mono-nerd
             /src/arch/sync.sh
             niri validate -c /usr/share/starling/niri/base.kdl
             niri validate -c /usr/share/starling/niri/agent-desktop.kdl
+            luac -p /usr/share/starling/hypr/base.lua
             for d in /usr/share/starling/themes/*/; do
               printf "[main]\ninclude=%sfoot.ini\n" "$d" > /tmp/foot.ini
               foot --check-config -c /tmp/foot.ini
@@ -110,7 +111,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: output/aur-cache
-          key: arch-aur-v2-${{ hashFiles('arch/aur-packages.txt') }}
+          key: arch-aur-v3-${{ hashFiles('arch/aur-packages.txt') }}
       - name: Build Starling.iso
         run: |
           mkdir -p output/aur-cache
