@@ -1,0 +1,13 @@
+{
+    "id": "starlingWorkspaces",
+    "name": "Starling Workspaces",
+    "description": "Minimal numbered workspace switcher (1-5+) with no pill background or underline; highlights only the active workspace number.",
+    "version": "1.0.0",
+    "author": "Starling",
+    "type": "widget",
+    "capabilities": ["dankbar-widget"],
+    "component": "./StarlingWorkspaces.qml",
+    "icon": "grid_view",
+    "requires_dms": ">=0.1.0",
+    "permissions": []
+}

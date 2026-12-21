@@ -203,7 +203,7 @@ FOOT
   if [[ -n $owner ]]; then
     chown -R "$owner" "$home/.config" "$home/.local"
     # Warn if a user directory shadows a Starling system plugin (triggers upstream DMS PluginService deadlock)
-    for pid in starling starlingIndicators starlingVolumeOsd elsewhen; do
+    for pid in starling starlingIndicators starlingWorkspaces starlingVolumeOsd elsewhen; do
       if [[ -d "$home/.config/DankMaterialShell/plugins/$pid" ]]; then
         echo "WARNING: $home/.config/DankMaterialShell/plugins/$pid shadows system plugin '$pid' (may deadlock in DMS 2.2.x; remove the user copy)." >&2
       fi

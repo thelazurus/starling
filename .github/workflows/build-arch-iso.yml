@@ -84,6 +84,7 @@ jobs:
               \" || true
               grep -q \"Plugin loaded: starling\" /tmp/dms.log
               grep -q \"Plugin loaded: starlingIndicators\" /tmp/dms.log
+              grep -q \"Plugin loaded: starlingWorkspaces\" /tmp/dms.log
               grep -q \"Plugin loaded: starlingVolumeOsd\" /tmp/dms.log
               grep -q \"Plugin loaded: elsewhen\" /tmp/dms.log
               grep -q \"Daemon plugin loaded: starlingVolumeOsd\" /tmp/dms.log
