@@ -1,3 +1,2 @@
 #!/usr/bin/env bash
-# The system is an image: packages belong in its recipe, not here
-rpm -q "$@" >/dev/null 2>&1 || { echo "This needs $* in the Starling image."; exit 1; }
+pacman -Q "$@" >/dev/null 2>&1 || sudo pacman -S --needed --noconfirm -- "$@"

@@ -1,6 +1,10 @@
 Starling is built on other people's work, with changes:
-  Zirconium (base image, GNU AGPL v3 or later)   https://github.com/zirconium-dev/zirconium
-  zdots (default settings, see base/zdots/LICENSE) https://github.com/zirconium-dev/zdots
+  Arch Linux (base distribution)                   https://archlinux.org
+  niri (scrollable-tiling Wayland compositor)      https://github.com/YaLTeR/niri
+  Dux Shell / DMS (desktop shell & greeter)        https://duxlabs.dev
+  Limine, limine-mkinitcpio-hook & limine-snapper-sync (bootloader & Btrfs snapshots)
+  Snapper & snap-pac (automatic Btrfs snapshots)
+  Calamares (live graphical installer, GPL v3+)    https://codeberg.org/Calamares/calamares
   Omarchy (hotkey layout, MIT, see omarchy-MIT.txt) https://github.com/basecamp/omarchy
   Omarchy's agents panel, Elsewhen world clock (Jason Fried, MIT), agent commands and local model engine (MIT), converted by build/agents/port.py
-  niri, Dux Shell, Voxtype and Fedora, under their own licences
+  Voxtype, sbctl, fprintd and upstream packages, under their own licences

@@ -1,2 +1,2 @@
 #!/usr/bin/env bash
-! rpm -q "$@" >/dev/null 2>&1
+! pacman -Q "$@" >/dev/null 2>&1
