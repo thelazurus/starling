@@ -88,7 +88,7 @@ if command -v dms-greeter >/dev/null 2>&1; then
 vt = 1
 
 [default_session]
-command = "/usr/bin/dms-greeter --command niri"
+command = "/usr/bin/dms-greeter --command niri --cache-dir /var/cache/dms-greeter"
 user = "greeter"
 GREETD
   if getent group greeter >/dev/null 2>&1; then

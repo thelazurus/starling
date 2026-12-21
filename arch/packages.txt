@@ -61,6 +61,7 @@ libnotify
 jq
 ripgrep
 git
+rsync
 python
 curl
 podman
