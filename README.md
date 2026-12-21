@@ -1,49 +1,40 @@
 # Starling
 
-A Fedora image-based desktop: niri + Dux Shell, with an Omarchy-like layer on top.
+An opinionated, AI-native Linux desktop built on **Arch Linux**, **Btrfs + Snapper**, **Limine**, **niri**, and **Dux Shell (DMS)**.
 
-| Path | What |
-|---|---|
-| `Containerfile`, `build/` | the recipe. `build.sh` runs the checks, `rebrand.sh` the naming, `themes.py` makes themes |
-| `system/` | files copied into the image. `usr/bin/starling` is the helper command |
-| `system/etc/xdg/quickshell/dms-plugins/starling/` | Dux plugin: menu (Super+Space), agents panel, theme picker |
-| `system/usr/share/starling/menu.json` | the menu's entries; a user adds their own in `~/.config/starling/menu.json` |
-| `system/usr/libexec/starling-desktop` | the agent's own desktop (second niri in a window) |
-| `build/packages.sh`, `build/keys/` | extra packages, in a cached layer; Terra's public signing key |
-| `vendor/omarchy/` | untouched copy of Omarchy's agents panel, its commands and its local model engine (MIT). Refresh with `vendor/import.sh` |
-| `build/agents/` | `port.py` converts that copy for Starling and Dux; `bin/` holds our versions of the commands that needed Arch or Hyprland |
-| `build/virtualization.sh` | virtual machines (virt-manager, KVM, virtual TPM) and FreeRDP, in their own layer. Managing VMs asks for your password; `sudo usermod -aG libvirt $USER` stops that, but gives every program you run that power |
-| `build/boot.sh`, `build/boot/` | the boot screen, in its own cached layer (it rebuilds the 239 MB initramfs) |
-| `system/usr/share/flatpak/preinstall.d/starling.preinstall` | default apps, from Flathub (installed on first boot, and again when this list changes) |
-| `system/usr/share/applications/niri-mimeapps.list` | which app opens what |
-| `system/usr/libexec/starling-brave-origin` | Brave Origin from Brave's signed package, in the user's home, with a daily update timer. Drop it if Flathub ever carries it |
-| `themes/` | palettes, in Omarchy's format |
-| `vm/`, `make-vm.sh` | test VM only (weak password): never publish that image |
-| `make-usb.sh` | installs the published image onto a USB stick (or an image for one): keeps changes, updates itself, grows to fill the stick |
-| `iso/`, `make-iso.sh` | the installer: a live USB with Fedora's Anaconda. `make-iso.sh` turns a finished image into an ISO (with [Titanoboa](https://github.com/ublue-os/titanoboa), pinned) that installs without internet |
-| `branding/watermark.sh` | draws the small logo at the bottom of the boot screen |
-| `build-local.sh` | build `localhost/starling:dev` |
+> The previous Fedora bootc prototype is archived on the `fedora-legacy` branch.
 
-Maintenance: refresh the base (`podman pull ghcr.io/zirconium-dev/zirconium:latest`), rebuild, test in the VM. The build stops if the base
-changes something Starling relies on. Workaround to remove one day: the `boot.automount` mask (see `build.sh`).
+## Highlights
 
-Working on this? Start with [HANDOFF.md](HANDOFF.md).
+- **Live Desktop & Graphical Installer:** Boots straight into the live Starling desktop (`niri` + `dms`) with a themed **Calamares** installer supporting offline ~60s installs, LUKS2 encryption, Btrfs subvolumes (`@`, `@home`, `@log`, `@pkg`, `@snapshots`), and dual-booting. (A CLI installer `starling-install` is also included for headless/automated installs.)
+- **Rollback-First Bootloader:** **Limine** (`quiet: yes`, 3s timeout; press any key for the Starling HiDPI boot menu) paired with **Snapper** (`snap-pac` + `limine-snapper-sync` + `sd-btrfs-overlayfs`) so every update automatically creates a bootable snapshot.
+- **Guided Security & Hardware Wizards:**
+  - `starling secureboot` — guided `sbctl` UEFI Secure Boot enrollment (auto-resumes after BIOS reboot, keeps Microsoft OEM keys).
+  - `starling tpm` — guided LUKS2 TPM2 auto-unlock via `systemd-cryptenroll`.
+  - `starling biometrics` — fingerprint (`fprintd`, integrated with DMS parallel lockscreen & `dms-greeter`) and optional IR face unlock (`howdy`).
+- **Desktop & AI Tooling:** Scrollable-tiling `niri` + `dux-shell` (`dms`) with custom Starling plugins (`starling` menu/themes, `starlingIndicators`, `starlingVolumeOsd`, `elsewhen` world clock), 25 curated themes, `voxtype` voice dictation, native `gpu-screen-recorder`, screen OCR (`starling ocr`), and an isolated agent desktop (`starling desktop`).
+- **Virtualization Ready:** KVM/QEMU, `libvirt`, `edk2-ovmf`, `swtpm`, `virt-manager`, `virt-viewer`, and FreeRDP preinstalled.
 
-## Automatic builds
+## Building the Live ISO
 
-`.github/workflows/build.yml` runs daily and on every push to `main`. It skips the build if neither the base nor this repository changed.
+Requires `podman` or `docker`:
 
-| Step | What |
-|---|---|
-| `ci/base.sh` | pulls the base and refuses it unless Zirconium signed it |
-| `build-local.sh` | the build itself, the same one used by hand |
-| `ci/test.sh` | last checks on the finished image; nothing is published if one fails |
-| `ci/publish.sh` | signs and uploads, checks the signature, and only then moves `latest` |
+```bash
+sudo bash arch/make-iso.sh output
+```
 
-Needs the repository secrets `SIGNING_KEY` and `SIGNING_PASSWORD`; the public half is `build/keys/starling.pub`, which also goes into the
-image so that machines accept only signed updates. GitHub pauses scheduled builds after 60 days without a commit.
+Produces `output/Starling.iso` and `output/Starling.iso-CHECKSUM` (caches prebuilt AUR packages in `output/aur-cache/` for fast rebuilds).
 
-## License
+GitHub Actions (`.github/workflows/build-arch-iso.yml`) runs container verification on every push/PR to `main`, and builds/uploads the ISO on `workflow_dispatch` or `v*` tags.
 
-MIT for what is written here. `vendor/omarchy/` is Omarchy's, also MIT, with its own LICENSE. The finished image is built on
-Zirconium (AGPL v3 or later) and Fedora, which keep their own licenses; see `system/usr/share/starling/licenses/CREDITS.txt`.
+## Everyday Commands
+
+```bash
+starling update         # sync Starling overlay, pacman -Syu, AUR, and Snapper
+starling rollback       # list Snapper snapshots & rollback instructions
+starling secureboot     # guided UEFI Secure Boot setup (sbctl)
+starling tpm            # guided LUKS2 TPM2 auto-unlock
+starling biometrics     # fingerprint & optional IR face unlock
+starling tools          # greeter sync, MOTD toggle, and maintenance helpers
+starling theme          # switch between 25 Starling themes
+```

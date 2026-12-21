@@ -1,0 +1,50 @@
+/* Starling Calamares theme (navy #162033, teal #2fb5a0, sky #93b6f7) */
+QWidget {
+    background-color: #162033;
+    color: #e6ecf8;
+}
+
+QPushButton {
+    background-color: #1f2d47;
+    color: #e6ecf8;
+    border: 1px solid #2b3e60;
+    border-radius: 6px;
+    padding: 6px 14px;
+}
+
+QPushButton:hover {
+    background-color: #27395a;
+    border-color: #2fb5a0;
+}
+
+QPushButton:default {
+    background-color: #2fb5a0;
+    color: #0e1624;
+    border-color: #2fb5a0;
+    font-weight: bold;
+}
+
+QLineEdit, QComboBox, QListView, QTreeView, QTextEdit {
+    background-color: #101827;
+    color: #e6ecf8;
+    border: 1px solid #2b3e60;
+    border-radius: 5px;
+    padding: 4px 8px;
+}
+
+QLineEdit:focus, QComboBox:focus {
+    border-color: #2fb5a0;
+}
+
+QProgressBar {
+    background-color: #101827;
+    border: 1px solid #2b3e60;
+    border-radius: 6px;
+    text-align: center;
+    color: #e6ecf8;
+}
+
+QProgressBar::chunk {
+    background-color: #2fb5a0;
+    border-radius: 5px;
+}

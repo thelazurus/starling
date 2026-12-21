@@ -3,7 +3,6 @@
   {"id":"agents","icon":"smart_toy","label":"Agents","items":[
     {"icon":"terminal","label":"Open my agent","keys":"claude codex ask chat","cmd":"starling agent"},
     {"icon":"monitoring","label":"Agents panel","keys":"usage limits quota","cmd":"starling panel"},
-    {"icon":"forum","label":"Roundtable","cmd":"starling drop roundtable"},
     {"icon":"desktop_windows","label":"Agent desktop","keys":"computer use","cmd":"starling desktop show"},
     {"icon":"mic","label":"Dictation on or off","keys":"voice speech","cmd":"voxtype record toggle"},
     {"icon":"palette","label":"Make a theme","cmd":"starling make theme"},

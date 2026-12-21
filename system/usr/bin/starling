@@ -1,9 +1,7 @@
 #!/usr/bin/env bash
 # starling: the helper behind the hotkeys. Settings: ~/.config/starling/config
-#   ROUNDTABLE_URL=https:// page that Super+U drops down
 # Parts adapted from Omarchy (MIT, see /usr/share/starling/licenses).
 set -euo pipefail
-ROUNDTABLE_URL=""
 conf="${XDG_CONFIG_HOME:-$HOME/.config}/starling" share=/usr/share/starling
 # shellcheck source=/dev/null
 [[ -r $conf/config ]] && . "$conf/config"
@@ -76,7 +74,6 @@ drop() {
   before=$(windows)
   case $name in
     console) setsid -f foot --app-id starling-console >/dev/null 2>&1 ;;
-    roundtable) [[ $ROUNDTABLE_URL ]] || die "Set ROUNDTABLE_URL in $conf/config"; webapp "$ROUNDTABLE_URL" ;;
     *) die "No drop-down called $name" ;;
   esac
   end=$((SECONDS + 15))
@@ -250,7 +247,7 @@ starling reminder | record | ocr                  reminders, screen recording, s
 starling secureboot | biometrics | tpm            guided Secure Boot, fingerprint/face, and LUKS2 TPM unlock
 starling tools [command]                          maintenance tools (TPM unlock, greeter sync, MOTD toggle)
 starling desktop ...                              a separate desktop for agents (see: starling desktop)
-starling drop console|roundtable                  drop-down windows
+starling drop console                             drop-down terminal window
 starling browser | browser pick                    open your browser, or choose a different one
 starling webapp <url> | add                       open a site as an app, or add one to the menu
 starling update | rollback | version

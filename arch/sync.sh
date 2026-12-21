@@ -160,7 +160,15 @@ FOOT
   fi
   [[ -f "$home/.config/starling/foot-colors.ini" ]] || install -m644 "$SHARE/themes/starling/foot.ini" "$home/.config/starling/foot-colors.ini"
   [[ -f "$home/.config/starling/theme" ]] || printf 'starling\n' > "$home/.config/starling/theme"
-  [[ -f "$home/.config/dms/settings.json" ]] || install -m644 "$REPO/arch/dms/settings.json" "$home/.config/dms/settings.json"
+  if [[ ! -f "$home/.config/dms/settings.json" ]]; then
+    local sys_lang; sys_lang=$(grep -E '^LANG=' /etc/locale.conf 2>/dev/null | cut -d= -f2 || echo "")
+    if [[ $sys_lang == en_US* ]]; then
+      jq '. + {clockFormat:"12h", showAmPm:true, useFahrenheit:true}' "$REPO/arch/dms/settings.json" > "$home/.config/dms/settings.json"
+    else
+      jq '. + {clockFormat:"24h", showAmPm:false, useFahrenheit:false}' "$REPO/arch/dms/settings.json" > "$home/.config/dms/settings.json"
+    fi
+    chmod 644 "$home/.config/dms/settings.json"
+  fi
   [[ -f "$home/.config/dms/plugin_settings.json" ]] || install -m644 "$REPO/arch/dms/plugin_settings.json" "$home/.config/dms/plugin_settings.json"
   [[ -f "$home/.config/dms/.changelog-$dms_mm" ]] || printf '%s\n' "$dms_mm" > "$home/.config/dms/.changelog-$dms_mm"
   [[ -f "$home/.config/dms/.firstlaunch" ]] || printf '1\n' > "$home/.config/dms/.firstlaunch"

@@ -35,7 +35,7 @@ ask_secret() {
 if [[ $UNATTENDED == 1 ]]; then
   DISK=${STARLING_DISK:?STARLING_DISK required}
   HOSTNAME=${STARLING_HOSTNAME:-starling}
-  TIMEZONE=${STARLING_TZ:-America/Chicago}
+  TIMEZONE=${STARLING_TZ:-UTC}
   USERNAME=${STARLING_USER:?STARLING_USER required}
   USERPASS=${STARLING_PASS:?STARLING_PASS required}
   ENCRYPT=${STARLING_ENCRYPT:-1}
@@ -57,8 +57,9 @@ BANNER
   DISK=$(ask "Target disk (e.g. /dev/nvme0n1 or /dev/sda)")
   [[ -b $DISK ]] || { echo "Not a block device: $DISK" >&2; exit 1; }
   HOSTNAME=$(ask "Hostname" "starling")
-  TIMEZONE=$(ask "Timezone" "America/Chicago")
-  USERNAME=$(ask "Username" "lazurus")
+  TIMEZONE=$(ask "Timezone (e.g. America/New_York, Europe/London, UTC)" "UTC")
+  USERNAME=$(ask "Username")
+  [[ -n $USERNAME ]] || { echo "Username is required." >&2; exit 1; }
   USERPASS=$(ask_secret "Password for $USERNAME")
   read -rp "Encrypt disk with LUKS2? [Y/n] " enc </dev/tty
   if [[ -z $enc || $enc == [yY]* ]]; then

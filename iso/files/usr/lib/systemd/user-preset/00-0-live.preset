@@ -1,3 +1,0 @@
-enable starling-live-installer.service
-disable starling-first-run.service
-disable starling-brave-origin.timer

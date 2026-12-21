@@ -1,0 +1,32 @@
+---
+componentName: starling
+welcomeStyleCalamares: false
+welcomeExpandingLogo: true
+windowExpanding: normal
+windowSize: 980px,640px
+windowPlacement: center
+
+strings:
+    productName:         Starling
+    shortProductName:    Starling
+    version:             Rolling
+    shortVersion:        Rolling
+    versionedName:       Starling Linux
+    shortVersionedName:  Starling
+    bootloaderEntryName: Starling
+    productUrl:          https://github.com/thelazurus/starling
+    supportUrl:          https://github.com/thelazurus/starling/issues
+
+images:
+    productLogo:         "logo.svg"
+    productIcon:         "logo.svg"
+    productWelcome:      "logo.svg"
+
+slideshow:               "show.qml"
+slideshowAPI: 2
+
+style:
+   SidebarBackground:    "#162033"
+   SidebarText:          "#93b6f7"
+   SidebarTextCurrent:   "#162033"
+   SidebarBackgroundCurrent: "#2fb5a0"

@@ -9,7 +9,6 @@ binds {
 
     // Agents
     Mod+Grave repeat=false hotkey-overlay-title="Drop-down console" { spawn "starling" "drop" "console"; }
-    Mod+U repeat=false hotkey-overlay-title="Roundtable" { spawn "starling" "drop" "roundtable"; }
     Mod+Space repeat=false hotkey-overlay-title="Starling menu" { spawn "starling" "menu"; }
     Mod+Alt+Space repeat=false hotkey-overlay-title="App launcher" { spawn "dms" "ipc" "call" "spotlight" "toggle"; }
     Mod+Shift+U repeat=false hotkey-overlay-title="Agent desktop" { spawn "starling" "desktop" "show"; }

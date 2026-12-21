@@ -31,9 +31,10 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - name: Syntax check scripts and JSON
+      - name: Syntax check scripts, JSON, and Calamares YAML
         run: |
           bash -n arch/install.sh arch/sync.sh arch/make-iso.sh \
+            arch/calamares/scripts/post-install.sh \
             arch/bin/starling-secureboot arch/bin/starling-biometrics arch/bin/starling-ocr \
             arch/bin/starling-tpm arch/bin/starling-tools \
             system/usr/bin/starling system/usr/bin/starling-fetch system/usr/bin/starling-motd \
@@ -42,6 +43,12 @@ jobs:
           for j in arch/dms/*.json system/usr/share/starling/menu.json system/etc/xdg/quickshell/dms-plugins/*/plugin.json; do
             jq -e . "$j" >/dev/null
           done
+          python3 -c '
+          import glob, yaml
+          for f in ["arch/calamares/settings.conf", "arch/calamares/branding/starling/branding.desc"] + sorted(glob.glob("arch/calamares/modules/*.conf")):
+              yaml.safe_load(open(f))
+          print("Calamares YAML OK")
+          '
       - name: Verify Arch sync, niri configs, foot themes, and headless DMS plugins
         run: |
           docker run --rm -v "$PWD:/src:ro" docker.io/library/archlinux:latest bash -euxo pipefail -c '
@@ -103,21 +110,21 @@ jobs:
         uses: actions/cache@v4
         with:
           path: output/aur-cache
-          key: arch-aur-${{ hashFiles('arch/aur-packages.txt') }}
-      - name: Build Starling-Arch.iso
+          key: arch-aur-v2-${{ hashFiles('arch/aur-packages.txt') }}
+      - name: Build Starling.iso
         run: |
           mkdir -p output/aur-cache
           sudo CONTAINER_ENGINE=docker bash arch/make-iso.sh output
           sudo chmod -R a+rX output
-          ls -lh output/Starling-Arch.iso output/Starling-Arch.iso-CHECKSUM
-          cat output/Starling-Arch.iso-CHECKSUM
+          ls -lh output/Starling.iso output/Starling.iso-CHECKSUM
+          cat output/Starling.iso-CHECKSUM
       - name: Upload ISO artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Starling-Arch-iso
+          name: Starling-iso
           path: |
-            output/Starling-Arch.iso
-            output/Starling-Arch.iso-CHECKSUM
+            output/Starling.iso
+            output/Starling.iso-CHECKSUM
           retention-days: 14
       - name: Publish GitHub Release
         if: >-
@@ -132,8 +139,8 @@ jobs:
             tag="v$(date -u +%Y.%m.%d)-${GITHUB_RUN_NUMBER}"
           fi
           gh release create "$tag" \
-            output/Starling-Arch.iso \
-            output/Starling-Arch.iso-CHECKSUM \
+            output/Starling.iso \
+            output/Starling.iso-CHECKSUM \
             --title "Starling $tag" \
-            --notes "Bootable Starling (Arch Linux) installer ISO — Btrfs + Snapper + Limine + niri + Dux Shell. SHA-256 included." \
+            --notes "Bootable Starling live desktop & Calamares installer ISO (Arch Linux + Btrfs + Snapper + Limine + niri + Dux Shell). SHA-256 included." \
             --prerelease

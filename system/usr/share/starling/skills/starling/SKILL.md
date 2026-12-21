@@ -19,7 +19,7 @@ Arch Linux + Btrfs (`@`, `@home`, `compress=zstd:1`) + Snapper + Limine bootload
 | Shell settings | `dms ipc call settings get|set <key>`, or Super+Ctrl+Comma for the Settings window |
 | Theme | `starling theme list`, `starling theme <name>`; own palettes: see the starling-make-theme skill |
 | Shell plugins | `/etc/xdg/quickshell/dms-plugins/` (system) or `~/.config/dms/plugins/<id>/` (user) |
-| Default agent, Roundtable address | `~/.config/starling/config` |
+| Default agent & settings | `~/.config/starling/config` |
 | Web app | `starling webapp <url>`; launcher = a `.desktop` file in `~/.local/share/applications` with `Exec=starling webapp <url>` |
 | Biometrics (fingerprint / face) | `starling biometrics` (fprintd + optional howdy) |
 | Secure Boot | `starling secureboot` (guided `sbctl` enrollment + signing) |
