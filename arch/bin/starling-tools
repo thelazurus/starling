@@ -22,7 +22,7 @@ case $cmd in
   toggle-user-motd|motd) toggle_motd ;;
   sync-greeter|greeter)
     if command -v dms-greeter >/dev/null 2>&1; then
-      sudo dms-greeter sync
+      DMS_PRIVESC=sudo dms-greeter sync --yes
       echo "Login screen theme synced."
     else
       echo "dms-greeter is not installed." >&2; exit 1

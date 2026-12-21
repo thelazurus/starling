@@ -1,8 +1,11 @@
-name: Build Starling (Arch)
+name: Build Starling
 on:
   push:
-    branches: [arch]
-    tags: ["arch-*"]
+    branches: [main, arch]
+    tags: ["v*", "arch-*"]
+    paths-ignore: ["**.md", "branding/**", "vm/**"]
+  pull_request:
+    branches: [main]
     paths-ignore: ["**.md", "branding/**", "vm/**"]
   workflow_dispatch:
     inputs:
@@ -84,6 +87,7 @@ jobs:
     needs: verify
     if: >-
       (github.event_name == 'workflow_dispatch' && inputs.build_iso) ||
+      startsWith(github.ref, 'refs/tags/v') ||
       startsWith(github.ref, 'refs/tags/arch-')
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -118,17 +122,18 @@ jobs:
       - name: Publish GitHub Release
         if: >-
           (github.event_name == 'workflow_dispatch' && inputs.publish_release) ||
+          startsWith(github.ref, 'refs/tags/v') ||
           startsWith(github.ref, 'refs/tags/arch-')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="${GITHUB_REF_NAME}"
-          if [[ "$tag" != arch-* ]]; then
-            tag="arch-$(date -u +%Y%m%d)-${GITHUB_RUN_NUMBER}"
+          if [[ "$tag" != v* && "$tag" != arch-* ]]; then
+            tag="v$(date -u +%Y.%m.%d)-${GITHUB_RUN_NUMBER}"
           fi
           gh release create "$tag" \
             output/Starling-Arch.iso \
             output/Starling-Arch.iso-CHECKSUM \
-            --title "Starling (Arch) $tag" \
-            --notes "Bootable Starling Arch Linux installer ISO (Btrfs + Snapper + Limine + niri + Dux Shell). SHA-256 included." \
+            --title "Starling $tag" \
+            --notes "Bootable Starling (Arch Linux) installer ISO — Btrfs + Snapper + Limine + niri + Dux Shell. SHA-256 included." \
             --prerelease

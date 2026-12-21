@@ -19,6 +19,7 @@ snapper
 snap-pac
 inotify-tools
 openssh
+ufw
 sudo
 zstd
 

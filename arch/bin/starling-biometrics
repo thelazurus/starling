@@ -1,12 +1,19 @@
 #!/usr/bin/env bash
 # starling-biometrics — configure fingerprint (fprintd) and optional IR face unlock (howdy)
-# on Arch Starling, with backups of every PAM file touched.
+# on Arch Starling, using DMS's native parallel fingerprint support and dms-greeter sync,
+# with timestamped backups of every PAM file touched.
 set -euo pipefail
 
 ask() { local r; read -rp "$1 [y/N] " r </dev/tty; [[ $r == [yY]* ]]; }
 backup_pam() {
   local f=$1 d; d=$(date +%Y%m%d-%H%M%S)
   [[ -f $f && ! -f "$f.bak-$d" ]] && sudo cp -a "$f" "$f.bak-$d"
+}
+ensure_pam_file() {
+  local name=$1
+  if [[ ! -f "/etc/pam.d/$name" && -f "/usr/lib/pam.d/$name" ]]; then
+    sudo cp -a "/usr/lib/pam.d/$name" "/etc/pam.d/$name"
+  fi
 }
 add_pam_line() {
   local f=$1 line=$2
@@ -18,6 +25,34 @@ add_pam_line() {
     { print }
   ' "$f" | sudo tee "$f.tmp" >/dev/null
   sudo mv "$f.tmp" "$f"
+}
+remove_pam_match() {
+  local f=$1 pattern=$2
+  [[ -f $f ]] || return 0
+  grep -Eq "$pattern" "$f" || return 0
+  backup_pam "$f"
+  sudo grep -Ev "$pattern" "$f" | sudo tee "$f.tmp" >/dev/null
+  sudo mv "$f.tmp" "$f"
+}
+enable_dms_fprint() {
+  local ok=0
+  if command -v dms >/dev/null 2>&1; then
+    if dms ipc call settings set enableFprint true >/dev/null 2>&1 \
+      && dms ipc call settings set greeterEnableFprint true >/dev/null 2>&1; then
+      ok=1
+    fi
+  fi
+  if (( ! ok )); then
+    local cfg="${XDG_CONFIG_HOME:-$HOME/.config}/dms/settings.json"
+    if [[ -f $cfg ]] && command -v jq >/dev/null 2>&1; then
+      local tmp; tmp=$(mktemp)
+      jq '.enableFprint = true | .greeterEnableFprint = true' "$cfg" > "$tmp" && mv "$tmp" "$cfg"
+    fi
+  fi
+  if command -v dms-greeter >/dev/null 2>&1; then
+    echo "==> Syncing DMS greeter fingerprint config..."
+    DMS_PRIVESC=sudo dms-greeter sync --yes
+  fi
 }
 
 cat <<'BANNER'
@@ -36,6 +71,8 @@ case $choice in
   4)
     echo "=== Fingerprint ==="
     fprintd-list "$USER" 2>&1 || true
+    echo "=== DMS settings ==="
+    jq -r '{enableFprint:(.enableFprint//false), greeterEnableFprint:(.greeterEnableFprint//false)}' "${XDG_CONFIG_HOME:-$HOME/.config}/dms/settings.json" 2>/dev/null || true
     echo "=== Howdy ==="
     command -v howdy >/dev/null 2>&1 && sudo howdy list 2>&1 || echo "howdy not installed"
     exit 0 ;;
@@ -45,11 +82,19 @@ if [[ $choice == 1 || $choice == 3 ]]; then
   sudo systemctl enable --now fprintd.service
   echo "==> Enrolling your right index finger (press Ctrl+C to skip)..."
   fprintd-enroll "$USER" || true
-  if ask "Enable fingerprint auth in sudo, polkit, login (greetd), and dms lock screen?"; then
-    for p in /etc/pam.d/sudo /etc/pam.d/polkit-1 /etc/pam.d/system-local-login /etc/pam.d/dms; do
-      add_pam_line "$p" "auth       sufficient   pam_fprintd.so"
-    done
-    echo "Fingerprint enabled in PAM (backups saved as *.bak-*)."
+  if ask "Enable fingerprint auth in sudo, polkit, DMS lock screen, and login screen?"; then
+    # sudo & polkit (copy vendor /usr/lib/pam.d/polkit-1 first if not in /etc/pam.d)
+    add_pam_line "/etc/pam.d/sudo" "auth       sufficient   pam_fprintd.so"
+    ensure_pam_file "polkit-1"
+    add_pam_line "/etc/pam.d/polkit-1" "auth       sufficient   pam_fprintd.so"
+    # Migrate away from bare pam_fprintd.so in system-local-login (breaks greeter password login)
+    if grep -Eq '^[[:space:]]*auth[[:space:]]+sufficient[[:space:]]+pam_fprintd\.so' /etc/pam.d/system-local-login 2>/dev/null; then
+      echo "==> Migrating legacy pam_fprintd.so out of /etc/pam.d/system-local-login (backup saved)..."
+      remove_pam_match "/etc/pam.d/system-local-login" '^[[:space:]]*auth[[:space:]]+sufficient[[:space:]]+pam_fprintd\.so([[:space:]]|$)'
+    fi
+    # Enable DMS native parallel fingerprint auth & greeter fingerprint auth
+    enable_dms_fprint
+    echo "Fingerprint enabled for sudo, polkit, DMS lock screen, and dms-greeter (PAM backups saved as *.bak-*)."
   fi
 fi
 
@@ -72,8 +117,9 @@ if [[ $choice == 2 || $choice == 3 ]]; then
   if ask "Enroll your face now (sudo howdy add)?"; then
     sudo howdy add
   fi
-  if ask "Enable howdy face auth in sudo, polkit, login (greetd), and dms lock screen?"; then
-    for p in /etc/pam.d/sudo /etc/pam.d/polkit-1 /etc/pam.d/system-local-login /etc/pam.d/dms; do
+  if ask "Enable howdy face auth in sudo, polkit, and login (system-local-login)?"; then
+    ensure_pam_file "polkit-1"
+    for p in /etc/pam.d/sudo /etc/pam.d/polkit-1 /etc/pam.d/system-local-login; do
       add_pam_line "$p" "auth       sufficient   pam_howdy.so"
     done
     echo "Howdy enabled in PAM (backups saved as *.bak-*)."

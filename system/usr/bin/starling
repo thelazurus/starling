@@ -180,8 +180,12 @@ update_arch() {
   local repo=/usr/share/starling/repo
   if [[ -d $repo/.git ]]; then
     echo "==> Updating Starling repo ($repo)..."
-    sudo git -C "$repo" pull --ff-only
-    sudo "$repo/arch/sync.sh"
+    sudo git config --global --add safe.directory "$repo" 2>/dev/null || true
+    if sudo git -C "$repo" pull --ff-only; then
+      sudo "$repo/arch/sync.sh"
+    else
+      echo "WARNING: Could not pull $repo (continuing with Arch package updates)." >&2
+    fi
   fi
   echo "==> Updating Arch packages (Snapper snapshot taken automatically)..."
   sudo pacman -Syu
