@@ -77,7 +77,7 @@ LOCALREPO
       cat /tmp/profile/packages.x86_64
       grep -vE "^[[:space:]]*(#|$)" /src/arch/packages.txt
       grep -vE "^[[:space:]]*(#|$)|^limine-" /src/arch/aur-packages.txt
-      printf "%s\n" calamares python-yaml squashfs-tools polkit
+      printf "%s\n" calamares python-yaml squashfs-tools polkit os-prober
     } | sort -u > /tmp/profile/packages.x86_64.new
     mv /tmp/profile/packages.x86_64.new /tmp/profile/packages.x86_64
 
@@ -267,6 +267,7 @@ GREETD
       -e "s/^iso_label=.*/iso_label=\"STARLING_LIVE\"/" \
       -e "s/^iso_publisher=.*/iso_publisher=\"Starling\"/" \
       -e "s/^iso_application=.*/iso_application=\"Starling Linux Live Installer\"/" \
+      -e "s/^airootfs_image_tool_options=.*/airootfs_image_tool_options=('-comp' 'zstd' '-Xcompression-level' '15')/" \
       /tmp/profile/profiledef.sh
 
     {
